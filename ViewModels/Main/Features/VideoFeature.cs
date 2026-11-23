@@ -1,4 +1,4 @@
-﻿using OpenCvSharp;
+using OpenCvSharp;
 using OpenCvWpfTracking.Common;
 using OpenCvWpfTracking.Converters;
 using OpenCvWpfTracking.Services.Video;
@@ -735,11 +735,22 @@ namespace OpenCvWpfTracking.ViewModels.Main
         /// </summary>
         internal async void Disconnect()
         {
+            await DisconnectAsync(false);
+        }
+
+        /// <summary>연결 정리 완료를 기다리며 서버 변경 전 호출에서는 정리 실패를 호출자에게 전달한다.</summary>
+        internal async Task DisconnectAsync(bool requireSuccess)
+        {
             _context.StopAutoTracking("Disconnect");
 
             // 중복 종료 요청을 무시하고 이전 비동기 콜백은 즉시 무효화한다.
             if (Interlocked.CompareExchange(ref _deviceDisconnectRequested, 1, 0) != 0)
             {
+                if (requireSuccess)
+                {
+                    throw new InvalidOperationException("기존 연결 해제가 진행 중입니다. 완료 후 다시 시도하세요.");
+                }
+
                 return;
             }
 
@@ -781,10 +792,20 @@ namespace OpenCvWpfTracking.ViewModels.Main
             catch (OperationCanceledException)
             {
                 ConsoleLogHelper.State("DEVICE DISCONNECT", $"SESSION={session} / RESULT=CANCELED");
+
+                if (requireSuccess)
+                {
+                    throw;
+                }
             }
             catch (Exception ex)
             {
                 ConsoleLogHelper.Error("DEVICE DISCONNECT", $"SESSION={session} / RESULT=FAULTED", ex);
+
+                if (requireSuccess)
+                {
+                    throw new InvalidOperationException("영상·장비 연결 정리를 완료하지 못해 서버 변경을 중단했습니다.");
+                }
             }
             finally
             {

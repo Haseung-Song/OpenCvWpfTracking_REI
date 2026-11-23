@@ -254,12 +254,6 @@
     <Compile Include="Services\Configuration\DeviceCatalog.cs" />
     <Compile Include="Services\Configuration\WindowPlacementStore.cs" />
     <Compile Include="Services\Configuration\EquipmentStorage.cs" />
-    <Content Include="Config\Devices.csv">
-      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
-    </Content>
-    <Content Include="Config\Devices.xlsx">
-      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
-    </Content>
     <Compile Include="Services\Video\SmokeDetectionService.cs" />
     <Compile Include="FireCandidateValidator\SmokeCandidateAnalyzer.cs">
       <Link>Services\Video\SmokeCandidateAnalyzer.cs</Link>
@@ -305,6 +299,8 @@
       <SubType>Code</SubType>
     </Compile>
     <Compile Include="Common\AsyncRelayCommand.cs" />
+    <Compile Include="Common\ConfigurationNoticeText.cs" />
+    <Compile Include="Common\ConfigurationOperationLog.cs" />
     <Compile Include="Common\ConsoleLogHelper.cs" />
     <Compile Include="Common\OperationalLogText.cs" />
     <Compile Include="Common\ParameterRelayCommand.cs" />
@@ -469,5 +465,23 @@
     <Compile Include="Services\Contracts\IAiDetectorPacketBuilderPort.cs" />
     <Compile Include="Services\Contracts\IFieldOfViewSyncServicePort.cs" />
     <Compile Include="Services\Contracts\ILAPacketParserPort.cs" />
+  </ItemGroup>
+<ItemGroup><Reference Include="System.Security" /><Reference Include="System.Web.Extensions" /><Compile Include="App.ProtectedSettings.cs" /><Compile Include="Services\Configuration\ProtectedSettingsStore.cs" /><Compile Include="Services\Configuration\PortableSettingsProtection.cs" /><Compile Include="Services\Configuration\SettingsBackupService.cs" /><Compile Include="Services\Communication\CameraServer\CameraServerClient.cs" /><Compile Include="Services\Communication\CameraServer\CameraServerValidation.cs" /><Compile Include="ViewModels\Main\CameraServerViewModel.cs" /><Compile Include="ViewModels\Main\MainViewModel.CameraServer.cs" /><Compile Include="Views\Main\MainWindow.CameraServer.cs" /><Compile Include="Views\Main\CameraServerWindow.xaml.cs"><DependentUpon>CameraServerWindow.xaml</DependentUpon></Compile><Compile Include="Views\Main\BackupProtectionWindow.xaml.cs">
+      <DependentUpon>BackupProtectionWindow.xaml</DependentUpon>
+    </Compile>
+<Compile Include="Views\Main\ProtectedSettingsWindow.xaml.cs"><DependentUpon>ProtectedSettingsWindow.xaml</DependentUpon></Compile><Page Include="Views\Main\CameraServerWindow.xaml"><Generator>MSBuild:Compile</Generator><SubType>Designer</SubType></Page><Page Include="Views\Main\BackupProtectionWindow.xaml">
+      <SubType>Designer</SubType>
+      <Generator>MSBuild:Compile</Generator>
+    </Page>
+<Page Include="Views\Main\ProtectedSettingsWindow.xaml"><Generator>MSBuild:Compile</Generator><SubType>Designer</SubType></Page></ItemGroup><ItemGroup><Compile Include="Services\Configuration\CameraServerConnectionStore.cs" /></ItemGroup>  <ItemGroup>
+    <Page Include="Views\Styles\DefaultSubWindowTheme.xaml">
+      <Generator>MSBuild:Compile</Generator>
+      <SubType>Designer</SubType>
+    </Page>
+  </ItemGroup>
+  <ItemGroup>
+    <Compile Include="Services\Configuration\PortableSettingsProtection.Streaming.cs" />
+    <Compile Include="Services\Configuration\ProtectedBackupCache.cs" />
+    <Compile Include="Services\Configuration\SettingsBackupService.Streaming.cs" />
   </ItemGroup>
 </Project>

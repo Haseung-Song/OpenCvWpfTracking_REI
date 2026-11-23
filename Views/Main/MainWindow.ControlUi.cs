@@ -178,10 +178,19 @@ namespace OpenCvWpfTracking
 
                     options.Children.Add(fov);
 
-                    options.Children.Add(CreateFovTuningEditor());
+                    // 감속 설정은 글자 크기나 화면 폭에 따라 같은 줄로 올라가지 않도록 별도 행에 둔다.
+                    var optionRows = new StackPanel();
+
+                    optionRows.Children.Add(options);
+
+                    var tuningEditor = CreateFovTuningEditor();
+
+                    tuningEditor.Margin = new Thickness(8, 2, 0, 0);
+
+                    optionRows.Children.Add(tuningEditor);
 
                     // 십자선 도구는 오른쪽 장비 제어가 아닌 각 영상의 배율 버튼 위에 배치한다.
-                    panel.Children.Add(new Border { Background = new SolidColorBrush(Color.FromRgb(68, 79, 88)), BorderBrush = new SolidColorBrush(Color.FromRgb(126, 148, 161)), BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(3), Padding = new Thickness(5, 3, 5, 3), Child = options });
+                    panel.Children.Add(new Border { Background = new SolidColorBrush(Color.FromRgb(68, 79, 88)), BorderBrush = new SolidColorBrush(Color.FromRgb(126, 148, 161)), BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(3), Padding = new Thickness(5, 3, 5, 3), Child = optionRows });
 
                     Grid.SetRow(panel, outer.RowDefinitions.Count - 1);
 
@@ -235,20 +244,25 @@ namespace OpenCvWpfTracking
                 return;
             }
 
-            scroll.Padding = new Thickness(0, 0, 6, 0);
+            scroll.Padding = new Thickness(0);
+
+            if (scroll.Content is FrameworkElement content)
+            {
+                content.Margin = new Thickness(5, 3, 5, 3);
+            }
 
             foreach (var item in LogicalDescendants<FrameworkElement>(scroll))
             {
                 Thickness margin = item.Margin;
 
-                if (margin.Top > 6 || margin.Bottom > 6)
+                if (margin.Top > 4 || margin.Bottom > 4)
                 {
-                    item.Margin = new Thickness(margin.Left, Math.Min(6, margin.Top), margin.Right, Math.Min(6, margin.Bottom));
+                    item.Margin = new Thickness(margin.Left, Math.Min(4, margin.Top), margin.Right, Math.Min(4, margin.Bottom));
                 }
 
                 if (item is Border separator && separator.Height == 1)
                 {
-                    separator.Margin = new Thickness(margin.Left, 10, margin.Right, 8);
+                    separator.Margin = new Thickness(margin.Left, 6, margin.Right, 6);
                 }
             }
         }
@@ -968,73 +982,9 @@ namespace OpenCvWpfTracking
 
                 if (aiScroll.Content is StackPanel root)
                 {
-                    root.Margin = new Thickness(5, 8, 5, 16);
-
-                    AlignAiScrollBottom(aiTab, aiScroll, root);
+                    root.Margin = new Thickness(5, 8, 5, 12);
                 }
             }
-        }
-
-        /// <summary>
-        /// 실제 구역 상태 행 수에 맞춰 하단 여백을 계산한다.
-        /// 최하단에서 이전 진단 문구가 상단 경계에 반쯤 남지 않게 다음 제목을 맞춘다.
-        /// </summary>
-        private void AlignAiScrollBottom(TabItem tab, ScrollViewer scroll, StackPanel root)
-        {
-            var tail = new Border
-            {
-                Height = 0,
-                IsHitTestVisible = false
-            };
-
-            root.Children.Add(tail);
-
-            bool adjusting = false;
-
-            root.LayoutUpdated += (s, e) =>
-            {
-                if (adjusting || !tab.IsSelected || scroll.ViewportHeight <= 0)
-                {
-                    return;
-                }
-
-                double baseOffset = scroll.ScrollableHeight - tail.Height;
-
-                if (baseOffset <= 0)
-                {
-                    return;
-                }
-
-                var smoke = LogicalDescendants<CheckBox>(root).FirstOrDefault(c => Convert.ToString(c.Content) == "SMOKE DETECTOR");
-
-                if (smoke == null || smoke.ActualHeight <= 0)
-                {
-                    return;
-                }
-
-                double top = smoke.TranslatePoint(new Point(), scroll).Y + scroll.VerticalOffset - scroll.Padding.Top;
-
-                // 가까운 카드 제목만 정렬하며 큰 빈 페이지를 추가하지 않는다.
-                double desired = top >= baseOffset && top <= baseOffset + 120 ? Math.Max(0, top - baseOffset - 6) : 0;
-
-                if (Math.Abs(tail.Height - desired) < 1)
-                {
-                    return;
-                }
-
-                bool atBottom = scroll.VerticalOffset >= scroll.ScrollableHeight - 1;
-
-                adjusting = true;
-
-                tail.Height = desired;
-
-                adjusting = false;
-
-                if (atBottom)
-                {
-                    Dispatcher.BeginInvoke(new Action(scroll.ScrollToEnd));
-                }
-            };
         }
 
         /// <summary>
@@ -1053,8 +1003,6 @@ namespace OpenCvWpfTracking
                 }
 
                 scroll.Padding = new Thickness(6, 4, 8, 4);
-
-                root.Margin = new Thickness(2, 4, 2, 4);
 
                 foreach (var card in root.Children.OfType<Border>())
                 {
@@ -1090,145 +1038,6 @@ namespace OpenCvWpfTracking
                 // 화면 중간에서 내용이 이어지는 것은 일반 스크롤로 처리하고 카드 간격은 유지한다.
                 root.Margin = new Thickness(2, 8, 2, 12);
 
-                if (Convert.ToString(tab.Header) == "PRESET")
-                {
-                    AlignPresetTextEdges(tab, scroll, root);
-                }
-            }
-        }
-
-        /// <summary>
-        /// 카드 간격은 유지하고 실제 글자 행 경계에 맞춰 내용 시작·끝 여백만 소폭 조절한다.
-        /// </summary>
-        private void AlignPresetTextEdges(TabItem tab, ScrollViewer scroll, StackPanel root)
-        {
-            var tail = new Border
-            {
-                Height = 0,
-                IsHitTestVisible = false
-            };
-
-            root.Children.Add(tail);
-
-            bool adjusting = false;
-
-            root.LayoutUpdated += (sender, args) =>
-            {
-                if (adjusting || !tab.IsSelected || !scroll.IsVisible || scroll.ViewportHeight <= 0)
-                {
-                    return;
-                }
-
-                var viewport = Descendants<ScrollContentPresenter>(scroll).FirstOrDefault();
-
-                if (viewport == null)
-                {
-                    return;
-                }
-
-                double addedTop = root.Margin.Top - 8;
-
-                var rows = PresetVisibleRows(root, viewport).Select(row => new Rect(row.X, row.Y + scroll.VerticalOffset - addedTop, row.Width, row.Height)).ToArray();
-
-                double topExtra = 0;
-
-                // 글자 한 행 또는 버튼의 경계만 피한다. 카드 자체의 여백은 변경하지 않는다.
-                foreach (var row in rows.OrderByDescending(row => row.Top))
-                {
-                    if (row.Top + topExtra < viewport.ActualHeight && row.Bottom + topExtra > viewport.ActualHeight)
-                    {
-                        topExtra = viewport.ActualHeight - row.Top;
-                    }
-                }
-
-                topExtra = Math.Min(36, Math.Max(0, topExtra));
-
-                if (Math.Abs(addedTop - topExtra) > .5)
-                {
-                    adjusting = true;
-
-                    root.Margin = new Thickness(2, 8 + topExtra, 2, 12);
-
-                    adjusting = false;
-
-                    return;
-                }
-
-                double baseOffset = Math.Max(0, scroll.ScrollableHeight - tail.Height);
-
-                double anchor = baseOffset;
-
-                foreach (var row in rows.OrderBy(row => row.Top))
-                {
-                    double top = row.Top + addedTop;
-
-                    if (top < anchor && top + row.Height > anchor)
-                    {
-                        anchor = top + row.Height;
-                    }
-                }
-
-                double bottomExtra = Math.Min(36, Math.Max(0, anchor - baseOffset));
-
-                if (Math.Abs(tail.Height - bottomExtra) <= .5)
-                {
-                    return;
-                }
-
-                bool atBottom = scroll.VerticalOffset >= scroll.ScrollableHeight - 1;
-
-                adjusting = true;
-
-                tail.Height = bottomExtra;
-
-                adjusting = false;
-
-                if (atBottom)
-                {
-                    Dispatcher.BeginInvoke(new Action(scroll.ScrollToEnd));
-                }
-            };
-        }
-
-        /// <summary>
-        /// 여러 줄 상세 정보도 카드 전체가 아닌 화면에 배치된 글자 한 행씩 측정한다.
-        /// </summary>
-        private static IEnumerable<Rect> PresetVisibleRows(StackPanel root, Visual viewport)
-        {
-            foreach (var element in LogicalDescendants<FrameworkElement>(root))
-            {
-                if (!element.IsVisible || element.ActualHeight <= 0)
-                {
-                    continue;
-                }
-
-                if (element is TextBlock text)
-                {
-                    var line = text.ContentStart.GetLineStartPosition(0);
-
-                    for (int count = 0; line != null && count < 200; count++)
-                    {
-                        Rect rect = line.GetCharacterRect(System.Windows.Documents.LogicalDirection.Forward);
-
-                        if (!rect.IsEmpty && rect.Height > 0)
-                        {
-                            yield return text.TransformToAncestor(viewport).TransformBounds(rect);
-                        }
-
-                        var next = line.GetLineStartPosition(1);
-
-                        if (next == null || next.CompareTo(line) <= 0)
-                        {
-                            break;
-                        }
-
-                        line = next;
-                    }
-                }
-                else if (element is Button || element is ComboBox)
-                {
-                    yield return element.TransformToAncestor(viewport).TransformBounds(new Rect(element.RenderSize));
-                }
             }
         }
 

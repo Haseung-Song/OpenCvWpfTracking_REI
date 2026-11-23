@@ -1,4 +1,4 @@
-﻿using OpenCvWpfTracking.Common;
+using OpenCvWpfTracking.Common;
 using System;
 using System.Collections.Generic;
 using System.Net.Sockets;
@@ -414,7 +414,10 @@ namespace OpenCvWpfTracking.Services.Communication.AI
 
                 await stream.WriteAsync(packet, 0, packet.Length);
 
-                Console.WriteLine("[AI TCP SEND] " + BitConverter.ToString(packet));
+                // CMD 02에는 인증 포함 RTSP 주소가 있으므로 HEX를 기록하지 않는다.
+                Console.WriteLine(packet != null && packet.Length >= 3 && packet[1] == (byte)'0' && packet[2] == (byte)'2'
+                    ? "[AI TCP SEND] CMD=02 / 주소 본문 숨김 / BYTES=" + packet.Length
+                    : "[AI TCP SEND] " + BitConverter.ToString(packet));
 
                 ConsoleLogHelper.PrintLine();
 

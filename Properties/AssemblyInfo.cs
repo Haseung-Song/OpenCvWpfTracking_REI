@@ -41,4 +41,4 @@ ResourceDictionaryLocation.SourceAssembly //제네릭 리소스 사전의 위치
 //
 [assembly: AssemblyVersion("1.0.0.0")]
 [assembly: AssemblyFileVersion("35.0.0.0")]
-[assembly: AssemblyInformationalVersion("TORUSS V35 2026-11-19 AUTO TRACKING")]
+[assembly: AssemblyInformationalVersion("TORUSS V35 RTSP Camera Server / Protected Config 2026-11-20")]

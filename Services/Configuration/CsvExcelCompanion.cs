@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.Globalization;
 using System.IO;
@@ -53,7 +53,7 @@ namespace OpenCvWpfTracking.Services.Configuration
         /// </summary>
         public static void Schedule(string path)
         {
-            if (string.IsNullOrWhiteSpace(path))
+            if (string.IsNullOrWhiteSpace(path) || string.Equals(Path.GetFileName(path), "Devices.csv", StringComparison.OrdinalIgnoreCase))
             {
                 return;
             }
@@ -111,7 +111,7 @@ namespace OpenCvWpfTracking.Services.Configuration
 
             try
             {
-                if (!File.Exists(csvPath))
+                if (!File.Exists(csvPath) || string.Equals(Path.GetFileName(csvPath), "Devices.csv", StringComparison.OrdinalIgnoreCase))
                 {
                     return false;
                 }

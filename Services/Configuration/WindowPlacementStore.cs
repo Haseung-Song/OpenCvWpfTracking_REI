@@ -30,9 +30,7 @@ namespace OpenCvWpfTracking.Services.Configuration
     {
         internal const double MaximumNormalRatio = 0.85;
 
-        internal static string DefaultPath => Path.Combine(
-            Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
-            "TORUSS", "REI", "V35", "WindowPlacement.xml");
+        internal static string DefaultPath => Path.Combine(ProtectedSettingsStore.Current.RootDirectory, "WindowPlacement.xml");
 
         /// <summary>유효한 작업영역과 저장 비율을 받아 화면 안쪽 일반 창 사각형을 반환한다.</summary>
         internal static Rect ResolveBounds(Rect workArea, SavedWindowPlacement saved)

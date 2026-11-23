@@ -365,3 +365,8 @@ FodyWeavers.xsd
 # FFmpeg Native DLL (빌드 시 자동 복사, Git 제외)
 FFmpeg/
 
+
+# TORUSS local backups and protected settings
+*.rei-backup
+*.rei-key
+*.protected

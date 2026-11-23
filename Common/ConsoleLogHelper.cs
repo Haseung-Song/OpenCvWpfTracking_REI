@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Diagnostics;
 using System.IO;
 using System.Linq;
@@ -28,7 +28,7 @@ namespace OpenCvWpfTracking.Common
 
         // 2026-11-12: 로그마다 정규식·성능 항목 배열을 생성하지 않고 불변 자료를 재사용한다.
         private static readonly System.Text.RegularExpressions.Regex RtspAddressInLog =
-            new System.Text.RegularExpressions.Regex(@"rtsp://[^\s""'<>]+", System.Text.RegularExpressions.RegexOptions.IgnoreCase);
+            new System.Text.RegularExpressions.Regex(@"rtsps?://[^\s""'<>]+", System.Text.RegularExpressions.RegexOptions.IgnoreCase);
 
         private static readonly string[] PerformanceMetricKeys =
         {
@@ -189,7 +189,7 @@ namespace OpenCvWpfTracking.Common
             string text = message ?? string.Empty;
 
             // 주소가 없는 일반 로그는 원문을 그대로 반환해 불필요한 정규식 검색을 생략한다.
-            if (text.IndexOf("rtsp://", StringComparison.OrdinalIgnoreCase) < 0)
+            if (text.IndexOf("rtsp://", StringComparison.OrdinalIgnoreCase) < 0 && text.IndexOf("rtsps://", StringComparison.OrdinalIgnoreCase) < 0)
             {
                 return text;
             }
@@ -254,6 +254,8 @@ namespace OpenCvWpfTracking.Common
         {
             string value = (category ?? string.Empty).ToUpperInvariant();
 
+            if (value == "CONFIG OPERATION") return "E-CONFIG-001";
+
             if (value.Contains("RTSP") || value.Contains("VIDEO") || value.Contains("DISPLAY"))
             {
                 return "E-VIDEO-001";
@@ -293,6 +295,8 @@ namespace OpenCvWpfTracking.Common
         private static string GetFriendlyFeatureName(string category)
         {
             string value = (category ?? string.Empty).ToUpperInvariant();
+
+            if (value == "CONFIG OPERATION") return "설정 보호·백업·카메라 서버";
 
             if (value.Contains("RTSP") || value.Contains("VIDEO"))
             {
@@ -408,6 +412,8 @@ namespace OpenCvWpfTracking.Common
         private static string GetRecommendedAction(string category)
         {
             string value = (category ?? string.Empty).ToUpperInvariant();
+
+            if (value == "CONFIG OPERATION") return "안내된 오류 종류에 따라 파일 잠금·권한·저장 공간·백업 입력 또는 서버 API 주소를 확인 후 재시도";
 
             if (value == "CSV AUDIT")
             {

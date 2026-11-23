@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.IO;
 using System.Globalization;
 using System.Linq;
@@ -185,7 +185,7 @@ namespace OpenCvWpfTracking.Common
 
             first = string.Join(" / ", first.Split(new[] { " / " }, StringSplitOptions.None).Where(part => !Regex.IsMatch(part.Trim(), @"^(?:HEX|PACKET|TX|RX|FUNCTION|CHECKSUM|SESSION|VALID|MCB|SCB)=", RegexOptions.IgnoreCase)));
 
-            first = Regex.Replace(first, @"(?i)rtsp://[^\s]+", "RTSP 주소 확인");
+            first = Regex.Replace(first, @"(?i)rtsps?://[^\s]+", "RTSP 주소 확인");
 
             first = Regex.Replace(first, @"[A-Za-z]:[\\/].*", "경로는 기술 로그 참조");
 

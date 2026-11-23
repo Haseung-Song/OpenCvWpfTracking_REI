@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.Globalization;
 using System.IO;
@@ -98,17 +98,12 @@ namespace OpenCvWpfTracking.Services.Configuration
         {
             try
             {
-                string path = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "Config", "Devices.csv");
-
-                var entries = Load(path);
-
-                CsvExcelCompanion.Schedule(path);
-
-                return entries;
+                // 운영 CSV를 자동 복제하지 않고 보호 저장소를 메모리에서 읽는다.
+                return LoadText(ProtectedSettingsStore.Current.Read("Devices"));
             }
             catch (Exception)
             {
-                ConsoleLogHelper.State("DEVICE CSV", "장비 설정 읽기 실패 / Config/Devices.csv 확인 필요 (원본 유지)");
+                ConsoleLogHelper.State("DEVICE CSV", "보호 장비 설정 읽기 실패 / 설정 보호·복원에서 확인 필요 (기존 보호본 유지)");
 
                 return new List<DeviceEntry>();
             }
@@ -188,7 +183,13 @@ namespace OpenCvWpfTracking.Services.Configuration
         /// </summary>
         public static List<DeviceEntry> Load(string path)
         {
-            var rows = Parse(File.ReadAllText(path, Encoding.UTF8));
+            return LoadText(File.ReadAllText(path, Encoding.UTF8));
+        }
+
+        /// <summary>메모리에 있는 장비 CSV 내용을 검증하고 장비 목록으로 변환한다.</summary>
+        public static List<DeviceEntry> LoadText(string text)
+        {
+            var rows = Parse(text);
 
             if (rows.Count < 2 || string.Join(",", rows[0]) != Header)
             {

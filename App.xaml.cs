@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.IO;
 using System.Runtime.InteropServices;
 using System.Text;
@@ -138,13 +138,20 @@ namespace OpenCvWpfTracking
             //
             Environment.SetEnvironmentVariable("OPENCV_LOG_LEVEL", "ERROR");
 
-            base.OnStartup(e);
+            // 최초 설정 가져오기·중단 복원부터 파일 로그에 남도록 보호 설정 화면보다 먼저 초기화한다.
+            try { AppLogger.Initialize(); }
+            catch (Exception)
+            {
+                MessageBox.Show("로그 저장 폴더를 준비하지 못했습니다. 실행 폴더와 사용자 폴더의 쓰기 권한·저장 공간을 확인하세요.", "TORUSS 로그 안내");
+            }
 
-            /*
-             * Debug / Release 환경과 관계없이 Serilog 파일 로그를 먼저 초기화한다.
-             * 이후 초기화 과정에서 발생하는 FFmpeg 및 장비 연결 로그도 Logs 폴더에 남는다.
-             */
-            AppLogger.Initialize();
+            if (!InitializeProtectedSettings())
+            {
+                Shutdown();
+                return;
+            }
+
+            base.OnStartup(e);
 
             // 2026-09-18: 호출부에서 놓친 최상위 예외도 운용자용 오류 요약에 남긴다.
             DispatcherUnhandledException += (sender, args) => ConsoleLogHelper.Error("APPLICATION UI", "처리되지 않은 UI 오류", args.Exception);

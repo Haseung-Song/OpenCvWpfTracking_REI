@@ -1,4 +1,4 @@
-﻿using OpenCvWpfTracking.Common;
+using OpenCvWpfTracking.Common;
 using OpenCvWpfTracking.Models.Main;
 using System;
 using System.Collections.ObjectModel;
@@ -431,9 +431,9 @@ namespace OpenCvWpfTracking.ViewModels.Main
 
                 RtspSourceOption profileIrSource = !_selectedControlAgentProfile.IsDirectInput ? _context.IrRtspSourceOptions.FirstOrDefault(item => string.Equals(item.DisplayName, _selectedControlAgentProfile.IrPresetName, StringComparison.OrdinalIgnoreCase)) : null;
 
-                string eoAddress = settings.SavedEoRtspUrl?.Trim();
+                string eoAddress = OpenCvWpfTracking.Services.Configuration.ProtectedSettingsStore.ReadSessionValue("SavedEoRtspUrl", settings.SavedEoRtspUrl)?.Trim();
 
-                string irAddress = settings.SavedIrRtspUrl?.Trim();
+                string irAddress = OpenCvWpfTracking.Services.Configuration.ProtectedSettingsStore.ReadSessionValue("SavedIrRtspUrl", settings.SavedIrRtspUrl)?.Trim();
 
                 if (profileEoSource != null)
                 {
@@ -462,9 +462,9 @@ namespace OpenCvWpfTracking.ViewModels.Main
 
                 // 2026-10-02: AI 탭에서 마지막으로 고른 EO/IR 입력은
                 // Viewer 선택과 독립적으로 복원한다.
-                string aiEoAddress = settings.SavedAiEoRtspUrl?.Trim();
+                string aiEoAddress = OpenCvWpfTracking.Services.Configuration.ProtectedSettingsStore.ReadSessionValue("SavedAiEoRtspUrl", settings.SavedAiEoRtspUrl)?.Trim();
 
-                string aiIrAddress = settings.SavedAiIrRtspUrl?.Trim();
+                string aiIrAddress = OpenCvWpfTracking.Services.Configuration.ProtectedSettingsStore.ReadSessionValue("SavedAiIrRtspUrl", settings.SavedAiIrRtspUrl)?.Trim();
 
                 // 이름으로 선택한 AI 입력은 현재 CSV 주소를 따른다. 직접 입력 주소는 보존한다.
                 aiEoAddress = RestoreNamedRtspAddress(_context.EoRtspSourceOptions, settings.SavedAiEoRtspPreset, aiEoAddress);
@@ -567,9 +567,15 @@ namespace OpenCvWpfTracking.ViewModels.Main
             {
                 Properties.Settings settings = Properties.Settings.Default;
 
-                settings.SavedEoRtspUrl = OpenCvWpfTracking.Services.Video.RtspUriNormalization.Connect(_context.EoSourceAddress?.Trim() ?? string.Empty);
+                // 주소 네 개를 먼저 보호 저장한 뒤 사용자 설정의 평문 주소를 비운다.
+                OpenCvWpfTracking.Services.Configuration.ProtectedSettingsStore.WriteSession(
+                    OpenCvWpfTracking.Services.Video.RtspUriNormalization.Connect(_context.EoSourceAddress?.Trim() ?? string.Empty),
+                    OpenCvWpfTracking.Services.Video.RtspUriNormalization.Connect(_context.IrSourceAddress?.Trim() ?? string.Empty),
+                    _context.AiRtsp0Address?.Trim(), _context.AiRtsp1Address?.Trim());
 
-                settings.SavedIrRtspUrl = OpenCvWpfTracking.Services.Video.RtspUriNormalization.Connect(_context.IrSourceAddress?.Trim() ?? string.Empty);
+                settings.SavedEoRtspUrl = string.Empty;
+
+                settings.SavedIrRtspUrl = string.Empty;
 
                 settings.SavedEoRtspPreset = _context.SelectedEoRtspSource?.DisplayName ?? "직접 입력";
 
@@ -577,9 +583,9 @@ namespace OpenCvWpfTracking.ViewModels.Main
 
                 settings.SavedControlAgentProfile = SelectedControlAgentProfile.DisplayName;
 
-                settings.SavedAiEoRtspUrl = _context.AiRtsp0Address?.Trim() ?? string.Empty;
+                settings.SavedAiEoRtspUrl = string.Empty;
 
-                settings.SavedAiIrRtspUrl = _context.AiRtsp1Address?.Trim() ?? string.Empty;
+                settings.SavedAiIrRtspUrl = string.Empty;
 
                 settings.SavedAiEoRtspPreset = _context.SelectedAiEoRtspSource?.DisplayName ?? "직접 입력";
 

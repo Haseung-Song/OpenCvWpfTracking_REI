@@ -25,9 +25,7 @@ namespace OpenCvWpfTracking.Common
                 return;
             }
 
-            string logDirectoryPath = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "Logs");
-
-            Directory.CreateDirectory(logDirectoryPath);
+            string logDirectoryPath = ResolveLogDirectory();
 
             string logFilePath = Path.Combine(logDirectoryPath, "rei-viewer-.log");
 
@@ -83,6 +81,34 @@ namespace OpenCvWpfTracking.Common
             LogEventPropertyValue value;
 
             return logEvent.Level < LogEventLevel.Warning && logEvent.Properties.TryGetValue("ViewerDiagnosticOnly", out value) && value is ScalarValue && Equals(((ScalarValue)value).Value, true);
+        }
+
+        /// <summary>실행 폴더의 로그 쓰기가 불가능하면 현재 계정의 로컬 로그 폴더를 사용한다.</summary>
+        private static string ResolveLogDirectory(string preferred = null, string fallback = null)
+        {
+            preferred = preferred ?? Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "Logs");
+
+            try
+            {
+                CheckLogDirectory(preferred);
+                return preferred;
+            }
+            catch (IOException) { }
+            catch (UnauthorizedAccessException) { }
+
+            fallback = fallback ?? Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
+                "TORUSS", "REI", "V35_RTSP_Config", "Logs");
+            CheckLogDirectory(fallback);
+            return fallback;
+        }
+
+        /// <summary>폴더 생성과 작은 임시 파일 쓰기로 로그 저장 권한을 실제 확인한다.</summary>
+        private static void CheckLogDirectory(string path)
+        {
+            Directory.CreateDirectory(path);
+            string probe = Path.Combine(path, Guid.NewGuid().ToString("N") + ".tmp");
+            using (var output = new FileStream(probe, FileMode.CreateNew, FileAccess.Write, FileShare.None)) { }
+            File.Delete(probe);
         }
 
         /// <summary>
