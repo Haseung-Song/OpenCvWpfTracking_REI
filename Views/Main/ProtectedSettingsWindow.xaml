@@ -31,12 +31,12 @@
                     <Run Text="백업을 만들거나 저장된 백업 파일을 선택하면 필요한 입력을 안내합니다."/>
                 </TextBlock>
 
-                <StackPanel x:Name="Operations">
+                <StackPanel x:Name="Operations" IsEnabled="{Binding CanOperate}">
                     <TextBlock Text="1. 기존 V35 설정 가져오기" FontWeight="Bold" Margin="0,0,0,5"/>
 
                     <StackPanel Orientation="Horizontal">
-                        <Button Content="장비 CSV 가져오기" Click="ImportDevices_Click"/>
-                        <Button Content="기존 user.config 가져오기" Click="ImportUserSettings_Click"/>
+                        <Button Content="장비 CSV 가져오기" Command="{Binding ImportDevicesCommand}"/>
+                        <Button Content="기존 user.config 가져오기" Command="{Binding ImportUserSettingsCommand}"/>
                     </StackPanel>
 
                     <TextBlock Margin="0,4,0,18">
@@ -46,7 +46,7 @@
 
                     <TextBlock Text="2. 백업 만들기" FontWeight="Bold" Margin="0,0,0,5"/>
 
-                    <Button Content="암호화 백업 내보내기" Click="Export_Click" HorizontalAlignment="Left"/>
+                    <Button Content="암호화 백업 내보내기" Command="{Binding ExportCommand}" HorizontalAlignment="Left"/>
 
                     <TextBlock Margin="0,4,0,18">
                         <Run Text="버튼을 누른 뒤 암호 또는 복구키 방식과 포함할 자료를 선택합니다."/><LineBreak/>
@@ -55,7 +55,7 @@
 
                     <TextBlock Text="3. 백업 파일 확인 · 복원" FontWeight="Bold" Margin="0,0,0,5"/>
 
-                    <Button Content="백업 확인 · 복원" Click="Restore_Click" HorizontalAlignment="Left"/>
+                    <Button Content="백업 확인 · 복원" Command="{Binding RestoreCommand}" HorizontalAlignment="Left"/>
 
                     <TextBlock Margin="0,4,0,14">
                         <Run Text="백업 파일을 먼저 선택하세요. 파일에 맞는 암호 입력 또는 복구키 선택창이 열립니다."/><LineBreak/>
@@ -68,13 +68,13 @@
 
                 <Border BorderBrush="#667681" BorderThickness="0,1,0,0" Padding="0,8,0,0">
                     <StackPanel>
-                        <TextBlock x:Name="StatusText" MinHeight="38" Margin="0,0,0,6"/>
+                        <TextBlock x:Name="StatusText" Text="{Binding StatusText}" MinHeight="38" Margin="0,0,0,6"/>
 
                         <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
                             <Button x:Name="CancelOperationButton" Content="작업 취소"
-                                Click="CancelOperation_Click" IsEnabled="False" Margin="0,0,8,0"/>
+                                Command="{Binding CancelCommand}" IsEnabled="{Binding CanCancel}" Margin="0,0,8,0"/>
 
-                            <Button x:Name="CloseSettingsButton" Content="확인 · 닫기" Click="Close_Click" Margin="0"/>
+                            <Button x:Name="CloseSettingsButton" IsEnabled="{Binding CanClose}" Content="확인 · 닫기" Click="Close_Click" Margin="0"/>
                         </StackPanel>
                     </StackPanel>
                 </Border>

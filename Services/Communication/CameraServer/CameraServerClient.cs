@@ -62,7 +62,7 @@ namespace OpenCvWpfTracking.Services.Communication.CameraServer
     }
 
     /// <summary>단일 서버와 계정의 Digest 인증·취소·응답 제한을 관리한다. 변경 요청을 자동 반복하지 않는다.</summary>
-    public sealed class CameraServerClient : IDisposable
+    public sealed class CameraServerClient : OpenCvWpfTracking.Services.Contracts.ICameraServerClient
     {
         private readonly HttpClient _http;
 

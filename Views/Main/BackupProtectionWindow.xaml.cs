@@ -5,52 +5,29 @@ using System.Windows;
 using System.Windows.Controls;
 using Microsoft.Win32;
 using OpenCvWpfTracking.Services.Configuration;
+using OpenCvWpfTracking.Services.Configuration.Models;
+using OpenCvWpfTracking.Services.Contracts;
 
 namespace OpenCvWpfTracking.Views.Main
 {
-    /// <summary>백업 작업 동안만 보호 방식과 입력값을 전달하고 사용 후 참조를 해제한다.</summary>
-    public sealed class BackupProtectionSelection : IDisposable
-    {
-        public bool UsePassword { get; private set; }
-
-        public string Password { get; private set; }
-
-        public string KeyFilePath { get; private set; }
-
-        public bool IncludePanoramas { get; private set; }
-
-        /// <summary>검증된 입력을 현재 백업 작업에 전달한다. 설정 파일에는 저장하지 않는다.</summary>
-        public BackupProtectionSelection(bool usePassword, string password, string keyFilePath, bool includePanoramas)
-        {
-            UsePassword = usePassword;
-            Password = password;
-            KeyFilePath = keyFilePath;
-            IncludePanoramas = includePanoramas;
-        }
-
-        /// <summary>작업이 끝난 입력 참조를 해제한다. 불변 문자열 메모리의 강제 삭제를 의미하지 않는다.</summary>
-        public void Dispose()
-        {
-            Password = null;
-            KeyFilePath = null;
-        }
-    }
-
     /// <summary>내보내기 보호 방식을 선택하거나 선택한 백업에 필요한 암호·복구키만 입력받는다.</summary>
     public partial class BackupProtectionWindow : Window
     {
         private readonly bool _exporting;
 
+        private readonly IProtectedSettingsService _service;
+
         private string _keyFile;
 
         private bool _synchronizingPasswords;
 
-        public BackupProtectionSelection Selection { get; private set; }
+        public BackupProtectionOptions Selection { get; private set; }
 
         /// <summary>내보내기는 방식 선택을, 복원은 헤더가 지정한 방식의 입력 화면을 구성한다.</summary>
-        public BackupProtectionWindow(bool exporting, bool passwordProtected = true, string backupName = null)
+        public BackupProtectionWindow(bool exporting, bool passwordProtected = true, string backupName = null, IProtectedSettingsService service = null)
         {
             _exporting = exporting;
+            _service = service ?? new ProtectedSettingsService(ProtectedSettingsStore.Current, AppDomain.CurrentDomain.BaseDirectory);
             InitializeComponent();
             HeadingText.Text = exporting ? "암호화 백업 만들기" : "백업 확인 · 복원";
             InstructionText.Text = exporting
@@ -115,8 +92,6 @@ namespace OpenCvWpfTracking.Views.Main
             }
             else
             {
-                byte[] key = null;
-
                 try
                 {
                     if (string.IsNullOrEmpty(_keyFile))
@@ -125,7 +100,7 @@ namespace OpenCvWpfTracking.Views.Main
                         return;
                     }
 
-                    key = PortableSettingsProtection.ReadKeyFile(_keyFile);
+                    _service.ValidateRecoveryKey(_keyFile);
                 }
                 catch (Exception error)
                 {
@@ -133,13 +108,9 @@ namespace OpenCvWpfTracking.Views.Main
                     ShowInputWarning(ConfigurationOperationLog.FileError(error));
                     return;
                 }
-                finally
-                {
-                    if (key != null) Array.Clear(key, 0, key.Length);
-                }
             }
 
-            Selection = new BackupProtectionSelection(passwordMode,
+            Selection = new BackupProtectionOptions(passwordMode,
                 passwordMode ? BackupPassword.Password : null, passwordMode ? null : _keyFile,
                 _exporting && IncludePanoramas.IsChecked == true);
             DialogResult = true;
@@ -166,7 +137,7 @@ namespace OpenCvWpfTracking.Views.Main
                             return;
                         }
 
-                        ConfigurationOperationLog.Run("복구키 생성", () => PortableSettingsProtection.CreateKeyFile(dialog.FileName));
+                        _service.CreateRecoveryKey(dialog.FileName);
                         StatusText.Text = "복구키를 생성했습니다. 백업과 따로 보관하세요.";
                     }
                     catch (Exception error)
@@ -211,11 +182,9 @@ namespace OpenCvWpfTracking.Views.Main
         /// <summary>키 파일의 형식을 확인하고 경로 대신 파일명만 화면에 표시한다.</summary>
         private void SelectKey(string path)
         {
-            byte[] key = null;
-
             try
             {
-                key = PortableSettingsProtection.ReadKeyFile(path);
+                _service.ValidateRecoveryKey(path);
                 _keyFile = path;
                 KeyFileText.Text = "선택한 키: " + Path.GetFileName(path);
                 ConfigurationOperationLog.State("복구키 선택", "형식 확인 완료");
@@ -227,13 +196,6 @@ namespace OpenCvWpfTracking.Views.Main
                 KeyFileText.Text = "복구키 파일을 다시 선택하세요.";
                 ConfigurationOperationLog.Failure("복구키 선택", error);
                 ShowInputWarning(ConfigurationOperationLog.FileError(error));
-            }
-            finally
-            {
-                if (key != null)
-                {
-                    Array.Clear(key, 0, key.Length);
-                }
             }
         }
 

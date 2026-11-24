@@ -1,4 +1,5 @@
 ﻿using System;
+using OpenCvWpfTracking.Services.Contracts;
 using OpenCvWpfTracking.Common;
 using System.Collections.Generic;
 using System.Collections.ObjectModel;
@@ -15,7 +16,9 @@ namespace OpenCvWpfTracking.ViewModels.Main
     /// <summary>카메라 서버 창의 조회·프로필·V4L2 작업을 관리하고 기존 PTZF 상태와 분리한다.</summary>
     public sealed class CameraServerViewModel : INotifyPropertyChanged, IDisposable
     {
-        private CameraServerClient _client;
+        private ICameraServerClient _client;
+
+        private readonly Func<string, string, string, ICameraServerClient> _clientFactory;
 
         private CancellationTokenSource _cancellation;
 
@@ -98,11 +101,12 @@ namespace OpenCvWpfTracking.ViewModels.Main
         }
 
         /// <summary>영상 변경 전 정리와 선택 RTSP 주소 반영 콜백을 연결한다. 이 생성자는 통신하지 않는다.</summary>
-        public CameraServerViewModel(Func<Task> prepareVideoChange, Action<string, string> useRtsp, string deviceId = null)
+        public CameraServerViewModel(Func<Task> prepareVideoChange, Action<string, string> useRtsp, string deviceId = null, Func<string, string, string, ICameraServerClient> clientFactory = null)
         {
             _prepareVideoChange = prepareVideoChange ?? throw new ArgumentNullException(nameof(prepareVideoChange));
             _useRtsp = useRtsp ?? throw new ArgumentNullException(nameof(useRtsp));
             DeviceId = deviceId;
+            _clientFactory = clientFactory ?? ((address, user, password) => new CameraServerClient(address, user, password));
         }
 
         /// <summary>입력 계정으로 새 조회 세션을 만들고 이전 요청·인증·화면 결과를 폐기한다.</summary>
@@ -127,7 +131,7 @@ namespace OpenCvWpfTracking.ViewModels.Main
 
             try
             {
-                _client = new CameraServerClient(BaseAddress, UserName, password);
+                _client = _clientFactory(BaseAddress, UserName, password);
                 _connectedAddress = BaseAddress;
                 _connectedUser = UserName;
                 _credentialFingerprint = CredentialFingerprint(password);
