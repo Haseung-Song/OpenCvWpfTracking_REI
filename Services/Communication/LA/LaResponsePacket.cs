@@ -98,8 +98,14 @@
         {
             get
             {
-                return Function >= 0x23 && Function <= 0x36 && Function != 0x31;
+                return HasPayloadLength(Function);
             }
+        }
+
+        /// <summary>Function 응답의 헤더에 Payload 길이 필드가 있는지 반환한다.</summary>
+        internal static bool HasPayloadLength(byte function)
+        {
+            return function >= 0x23 && function <= 0x39 && function != 0x31;
         }
 
         /// <summary>

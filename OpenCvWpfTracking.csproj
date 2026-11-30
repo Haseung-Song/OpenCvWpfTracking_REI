@@ -67,6 +67,7 @@
     <Compile Include="ViewModels\Main\Features\AutoTrackingFeature.cs" />
     <Compile Include="ViewModels\Main\FeatureAdapters\AutoTrackingFeatureContext.cs" />
     <Compile Include="Services\Communication\WebAgent\WebAgentMotionFocusProtocol.cs" />
+    <Compile Include="Services\Communication\WebAgent\WebAgentFovSyncProtocol.cs" />
     <Compile Include="ViewModels\Main\MainViewModel.WebAgentMotionFocus.cs" />
     <Compile Include="Views\Main\MainWindow.PrecisionMotion.cs" />
     <Reference Include="System.Runtime.Serialization" />
@@ -104,6 +105,7 @@
     <Compile Include="ViewModels\Main\MainViewModel.CameraFeatureControl.cs" />
     <Compile Include="Views\Main\MainWindow.ControlUi.cs" />
     <Compile Include="Views\Main\CommunicationComboBoxLayout.cs" />
+    <Compile Include="Views\Main\RightPanelScrollLayout.cs" />
     <Compile Include="Views\Video\VideoShortcutGuide.cs" />
     <Content Include="Config\ControlTuning.xml">
       <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
@@ -434,6 +436,7 @@
     <Compile Include="ViewModels\Main\Features\ContinuousControlFeature.cs" />
     <Compile Include="ViewModels\Main\Features\ControlAgentFeature.cs" />
     <Compile Include="ViewModels\Main\Features\WebAgentProtocolFeature.cs" />
+    <Compile Include="ViewModels\Main\Features\WebAgentProtocolFeature.FovSync.cs" />
     <Compile Include="ViewModels\Main\Features\FireEventsFeature.cs" />
     <Compile Include="ViewModels\Main\Features\EventAlertsFeature.cs" />
     <Compile Include="ViewModels\Main\Features\MoveControlFeature.cs" />

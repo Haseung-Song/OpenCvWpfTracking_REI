@@ -233,6 +233,58 @@
                 Value="12"/>
         </Style>
 
+        <DataTemplate x:Key="WebAgentFovSyncStatusTemplate">
+            <Border Margin="0,0,0,8"
+                Padding="8"
+                Background="#394650"
+                BorderBrush="#8A9BA8"
+                BorderThickness="1"
+                CornerRadius="3"
+                Visibility="{Binding IsSelectedControlAgentWebAgent, Converter={StaticResource BooleanToVisibilityConverter}}">
+                <StackPanel>
+                    <TextBlock Text="{Binding WebAgentFovSyncStatusText, StringFormat='서버 화각 동기화 · {0}'}"
+                        Margin="0,0,0,6"
+                        Foreground="#E6EFF5"
+                        FontSize="11"
+                        FontWeight="Bold"
+                        TextWrapping="Wrap"/>
+
+                    <UniformGrid Columns="3">
+                        <Button Content="다시 조회"
+                            Margin="0,0,4,0"
+                            Height="30"
+                            FontSize="11"
+                            Style="{StaticResource EoControlButtonStyle}"
+                            Command="{Binding RefreshWebAgentFovSyncCommand}"
+                            IsEnabled="{Binding CanRefreshWebAgentFovSync}"/>
+
+                        <Button Content="켜기"
+                            Margin="2,0"
+                            FontSize="11"
+                            Style="{StaticResource ConnectButtonStyle}"
+                            Command="{Binding EnableWebAgentFovSyncCommand}"
+                            IsEnabled="{Binding CanEnableWebAgentFovSync}"
+                            ToolTip="장비에 저장하고 웹 화면에도 적용합니다."/>
+
+                        <Button Content="끄기"
+                            Margin="4,0,0,0"
+                            FontSize="11"
+                            Style="{StaticResource DisconnectButtonStyle}"
+                            Command="{Binding DisableWebAgentFovSyncCommand}"
+                            IsEnabled="{Binding CanDisableWebAgentFovSync}"
+                            ToolTip="장비에 저장하고 웹 화면에도 적용합니다."/>
+                    </UniformGrid>
+
+                    <TextBlock Text="웹 화각 동기화가 켜져 있으면 목표 줌 위치와 실제 위치가 달라질 수 있습니다."
+                        Margin="0,5,0,0"
+                        Foreground="#FFD986"
+                        FontSize="10"
+                        TextWrapping="Wrap"
+                        Visibility="{Binding IsWebAgentFovSyncOn, Converter={StaticResource BooleanToVisibilityConverter}}"/>
+                </StackPanel>
+            </Border>
+        </DataTemplate>
+
         <!-- [EO] Focus RepeatButton 스타일 -->
         <Style x:Key="EoFocusRepeatButtonStyle"
             TargetType="RepeatButton">
@@ -1873,7 +1925,9 @@
                                                             <!-- 2026-10-01: 네 개 하위 탭 표시 시 제목이 잘리지 않도록
                                                                  화면 표시명만 축약하고 기능 및 내부 의미는 유지한다. -->
                                                             <TabItem Header="CTRL / RTSP">
-                                                                <ScrollViewer VerticalScrollBarVisibility="Auto"
+                                                                <ScrollViewer
+                                                                    local:RightPanelScrollLayout.IsEnabled="True"
+                                                                    VerticalScrollBarVisibility="Auto"
                                                                     HorizontalScrollBarVisibility="Disabled"
                                                                     Padding="0,0,8,18">
                                                                     <StackPanel Margin="7"
@@ -2255,7 +2309,9 @@
                                                                         </Style.Triggers>
                                                                     </Style>
                                                                 </TabItem.Style>
-                                                                <ScrollViewer x:Name="PositionScrollViewer" VerticalScrollBarVisibility="Auto"
+                                                                <ScrollViewer x:Name="PositionScrollViewer"
+                                                                    local:RightPanelScrollLayout.IsEnabled="True"
+                                                                    VerticalScrollBarVisibility="Auto"
                                                                     HorizontalScrollBarVisibility="Disabled"
                                                                     CanContentScroll="False"
                                                                     HorizontalContentAlignment="Stretch"
@@ -2683,7 +2739,9 @@
                                                                         </Style.Triggers>
                                                                     </Style>
                                                                 </TabItem.Style>
-                                                                <ScrollViewer VerticalScrollBarVisibility="Auto"
+                                                                <ScrollViewer
+                                                                    local:RightPanelScrollLayout.IsEnabled="True"
+                                                                    VerticalScrollBarVisibility="Auto"
                                                                     HorizontalScrollBarVisibility="Disabled"
                                                                     Padding="0,8,8,14">
                                                                     <StackPanel Margin="7"
@@ -2780,7 +2838,9 @@
 
                                                             <!-- AI Detector 연결 및 분석 설정 하위 탭 -->
                                                             <TabItem Header="AI / VP SETTING" Padding="2,4">
-                                                                <ScrollViewer VerticalScrollBarVisibility="Auto"
+                                                                <ScrollViewer
+                                                                    local:RightPanelScrollLayout.IsEnabled="True"
+                                                                    VerticalScrollBarVisibility="Auto"
                                                                     HorizontalScrollBarVisibility="Disabled"
                                                                     CanContentScroll="False"
                                                                     Padding="0,8,8,16">
@@ -3421,7 +3481,9 @@
                                                 BorderThickness="1.5"
                                                 Padding="9,7,9,5"
                                                 MaxHeight="250">
-                                                <ScrollViewer VerticalScrollBarVisibility="Auto"
+                                                <ScrollViewer
+                                                    local:RightPanelScrollLayout.IsEnabled="True"
+                                                    VerticalScrollBarVisibility="Auto"
                                                     HorizontalScrollBarVisibility="Disabled"
                                                     Padding="0,0,8,0">
                                                     <StackPanel>
@@ -3737,7 +3799,9 @@
                                                 <!-- [PTZF] Overlay / Pan / Tilt / Zoom / Focus 이동 제어 -->
                                                 <TabItem Header="PTZF">
                                                     <!-- 2026-09-10 최하단 중복 여백을 제거하여 최대 스크롤에서도 ZOOM MOVE 제목이 잘리지 않게 한다. -->
-                                                    <ScrollViewer VerticalScrollBarVisibility="Auto"
+                                                    <ScrollViewer
+                                                        local:RightPanelScrollLayout.IsEnabled="True"
+                                                        VerticalScrollBarVisibility="Auto"
                                                         HorizontalScrollBarVisibility="Disabled"
                                                         CanContentScroll="False"
                                                         PanningMode="VerticalOnly"
@@ -4165,6 +4229,9 @@
                                                                             FontWeight="Bold"
                                                                             Margin="0,0,0,7"/>
 
+                                                                        <ContentControl Content="{Binding}"
+                                                                            ContentTemplate="{StaticResource WebAgentFovSyncStatusTemplate}"/>
+
                                                                         <TextBlock Text="Shared Zoom Position (0 ~ 1000)"
                                                                             Foreground="White"
                                                                             FontSize="11"/>
@@ -4296,7 +4363,9 @@
                                                     IsEnabled="{Binding IsSelectedControlAgentLaAgent}"
                                                     Visibility="{Binding IsSelectedControlAgentLaAgent, Converter={StaticResource BooleanToVisibilityConverter}}">
                                                     <!-- 2026-09-10: PTZF와 같은 상하 안전 여백을 사용해 스크롤 끝 위치의 간격을 통일한다. -->
-                                                    <ScrollViewer VerticalScrollBarVisibility="Auto"
+                                                    <ScrollViewer
+                                                        local:RightPanelScrollLayout.IsEnabled="True"
+                                                        VerticalScrollBarVisibility="Auto"
                                                         HorizontalScrollBarVisibility="Disabled"
                                                         CanContentScroll="False"
                                                         PanningMode="VerticalOnly"
@@ -4651,7 +4720,9 @@
                                                     IsEnabledChanged="PresetAgentTab_IsEnabledChanged"
                                                     IsEnabled="{Binding IsSelectedControlAgentWebAgent}"
                                                     Visibility="{Binding IsSelectedControlAgentWebAgent, Converter={StaticResource BooleanToVisibilityConverter}}">
-                                                    <ScrollViewer VerticalScrollBarVisibility="Auto"
+                                                    <ScrollViewer
+                                                        local:RightPanelScrollLayout.IsEnabled="True"
+                                                        VerticalScrollBarVisibility="Auto"
                                                         HorizontalScrollBarVisibility="Disabled"
                                                         CanContentScroll="False"
                                                         PanningMode="VerticalOnly"
@@ -5004,7 +5075,9 @@
 
                                                 <!-- [LENS] EO / IR Zoom / Focus 제어 -->
                                                 <TabItem Header="LENS">
-                                                    <ScrollViewer VerticalScrollBarVisibility="Auto"
+                                                    <ScrollViewer
+                                                        local:RightPanelScrollLayout.IsEnabled="True"
+                                                        VerticalScrollBarVisibility="Auto"
                                                         HorizontalScrollBarVisibility="Disabled"
                                                         CanContentScroll="False"
                                                         PanningMode="VerticalOnly"
@@ -5231,6 +5304,7 @@
                                                     IsEnabled="{Binding IsEnvironmentStatusSelected}"
                                                     Visibility="{Binding IsEnvironmentStatusSelected, Converter={StaticResource BooleanToVisibilityConverter}}">
                                                     <ScrollViewer IsEnabled="{Binding IsEnvironmentStatusSelected}"
+                                                        local:RightPanelScrollLayout.IsEnabled="True"
                                                         VerticalScrollBarVisibility="Auto"
                                                         HorizontalScrollBarVisibility="Disabled"
                                                         CanContentScroll="False"
@@ -5255,6 +5329,9 @@
                                                                         FontSize="9"
                                                                         HorizontalAlignment="Center"
                                                                         Margin="0,0,0,6"/>
+
+                                                                    <ContentControl Content="{Binding}"
+                                                                        ContentTemplate="{StaticResource WebAgentFovSyncStatusTemplate}"/>
 
                                                                     <Expander IsExpanded="False"
                                                                         Margin="0,0,0,7"

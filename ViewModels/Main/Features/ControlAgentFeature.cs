@@ -911,7 +911,12 @@ namespace OpenCvWpfTracking.ViewModels.Main
                 case 0x34:
                 case 0x35:
                 case 0x36:
+                case WebAgentFovSyncProtocol.SettingsFunction:
                     _context.ParseWebAgentTelemetryPacket(packet);
+                    break;
+                case 0x37:
+                case WebAgentFovSyncProtocol.CameraSettingsFunction:
+                    // 프레임을 조립해 수신 스트림에서 소비한다.
                     break;
                 default:
 

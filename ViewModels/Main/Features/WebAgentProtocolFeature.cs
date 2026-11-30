@@ -122,6 +122,11 @@ namespace OpenCvWpfTracking.ViewModels.Main
 
         bool IsEnvironmentStatusSelected { get; }
 
+        bool IsWebAgentFovSyncTransportReady { get; }
+
+        /// <summary>화각 동기화 조회 상태가 바뀌었음을 화면에 알린다.</summary>
+        void NotifyWebAgentFovSyncStatusChanged();
+
         /// <summary>
         /// 채널별 렌즈 응답 시각을 원자적으로 기록한다.
         /// </summary>
@@ -256,7 +261,7 @@ namespace OpenCvWpfTracking.ViewModels.Main
     }
 
     /// <summary>수신 패킷 분배 담당 객체입니다. 상태를 보관하고 입력을 받아 결과를 알립니다.</summary>
-    internal sealed class WebAgentProtocolFeature
+    internal sealed partial class WebAgentProtocolFeature
     {
 
         #region [협력 객체와 초기화]
@@ -269,6 +274,12 @@ namespace OpenCvWpfTracking.ViewModels.Main
         internal WebAgentProtocolFeature(IWebAgentProtocolFeatureContext context)
         {
             _context = context ?? throw new System.ArgumentNullException(nameof(context));
+
+            RefreshWebAgentFovSyncCommand = new RelayCommand(RequestWebAgentFovSyncStatus);
+
+            EnableWebAgentFovSyncCommand = new RelayCommand(() => RequestWebAgentFovSyncMode(true));
+
+            DisableWebAgentFovSyncCommand = new RelayCommand(() => RequestWebAgentFovSyncMode(false));
         }
 
         /// <summary>
@@ -347,6 +358,8 @@ namespace OpenCvWpfTracking.ViewModels.Main
         /// </summary>
         internal void ResetWebAgentTelemetrySession()
         {
+            ResetWebAgentFovSyncStatus();
+
             _context.ResetWebAgentControlSession();
 
             _context.ResetWebAgentEquipmentState();
@@ -408,6 +421,8 @@ namespace OpenCvWpfTracking.ViewModels.Main
         /// </summary>
         internal void InitializeWebAgentSession()
         {
+            RequestWebAgentFovSyncStatus();
+
             if (!_context.IsEnvironmentStatusSelected)
             {
                 return;
@@ -508,6 +523,9 @@ namespace OpenCvWpfTracking.ViewModels.Main
                         break;
                     case 0x36:
                         _context.ParseEquipmentTemperature(payload);
+                        break;
+                    case WebAgentFovSyncProtocol.SettingsFunction:
+                        ParseWebAgentFovSyncStatus(payload);
                         break;
                 }
             }
@@ -1093,6 +1111,11 @@ namespace OpenCvWpfTracking.ViewModels.Main
         internal void ParseWebAgentUnavailable(byte[] p)
         {
             if (p.Length < 6)
+            {
+                return;
+            }
+
+            if (TryHandleWebAgentFovSyncUnavailable(p))
             {
                 return;
             }

@@ -250,6 +250,21 @@ namespace OpenCvWpfTracking.ViewModels.Main
             get { return _features.PropertiesFeature.IsEnvironmentStatusSelected; }
         }
 
+        bool IWebAgentProtocolFeatureContext.IsWebAgentFovSyncTransportReady =>
+            _features.RtspSettingsFeature.IsSelectedControlAgentWebAgent &&
+            ReferenceEquals(_features.DevicePowerFeature._connectedControlAgentProfile, _features.RtspSettingsFeature.SelectedControlAgentProfile) &&
+            _features.Runtime._laTcpService?.IsConnected == true;
+
+        /// <summary>화각 동기화 상태 및 조회 버튼의 연결 상태를 갱신한다.</summary>
+        void IWebAgentProtocolFeatureContext.NotifyWebAgentFovSyncStatusChanged()
+        {
+            _features.Callbacks.Notify(nameof(MainViewModel.WebAgentFovSyncStatusText));
+            _features.Callbacks.Notify(nameof(MainViewModel.IsWebAgentFovSyncOn));
+            _features.Callbacks.Notify(nameof(MainViewModel.CanRefreshWebAgentFovSync));
+            _features.Callbacks.Notify(nameof(MainViewModel.CanEnableWebAgentFovSync));
+            _features.Callbacks.Notify(nameof(MainViewModel.CanDisableWebAgentFovSync));
+        }
+
         /// <summary>
         /// 채널별 렌즈 응답 시각을 원자적으로 기록한다. 실제 처리는 연결된 기능 객체에 위임한다.
         /// </summary>
