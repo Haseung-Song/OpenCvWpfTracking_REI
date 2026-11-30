@@ -161,8 +161,12 @@ namespace OpenCvWpfTracking.ViewModels.Main
 
         bool IMoveControlFeatureContext.PanoramaPanTiltConfirmed
         {
-            get { return _features.PanoramaPresetsFeature._panoramaPanTiltConfirmed; }
-            set { _features.PanoramaPresetsFeature._panoramaPanTiltConfirmed = value; }
+            set { _features.PanoramaPresetsFeature.SetPanoramaPanTiltConfirmed(value); }
+        }
+
+        bool IMoveControlFeatureContext.IsPanoramaIrFocusUnconfirmed
+        {
+            set { _features.PanoramaPresetsFeature.IsPanoramaIrFocusUnconfirmed = value; }
         }
 
         CancellationTokenSource IMoveControlFeatureContext.PanoramaPresetCts

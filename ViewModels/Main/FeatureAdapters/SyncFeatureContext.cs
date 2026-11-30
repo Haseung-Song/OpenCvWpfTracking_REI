@@ -246,6 +246,12 @@ namespace OpenCvWpfTracking.ViewModels.Main
             get { return _features.PropertiesFeature.ZoomSyncLevelOptions; }
         }
 
+        /// <summary>줌 동기화 적용 가능 여부가 바뀌면 화면 바인딩에 알린다.</summary>
+        void ISyncFeatureContext.OnPropertyChanged(string propertyName)
+        {
+            _features.Callbacks.Notify(propertyName);
+        }
+
         string ISyncFeatureContext.ZoomSyncStatusText
         {
             get { return _features.PropertiesFeature.ZoomSyncStatusText; }

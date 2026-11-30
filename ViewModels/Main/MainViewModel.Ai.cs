@@ -12,6 +12,25 @@ namespace OpenCvWpfTracking.ViewModels.Main
     /// </summary>
     public partial class MainViewModel
     {
+        public string AiConnectionStatusText
+        {
+            get { return _aiFeature.AiConnectionStatusText; }
+        }
+
+        public string AiConnectionStatusColor
+        {
+            get { return _aiFeature.AiConnectionStatusColor; }
+        }
+
+        public string AiConnectionStatusDetail
+        {
+            get { return _aiFeature.AiConnectionStatusDetail; }
+        }
+
+        public bool CanConnectAiAgent
+        {
+            get { return _aiFeature.CanConnectAiAgent; }
+        }
 
         internal const int AiDisplayHoldMilliseconds = 750;
 
@@ -25,8 +44,7 @@ namespace OpenCvWpfTracking.ViewModels.Main
         /// [AI CONNECT] 버튼 기준 수동 연결 및 초기 설정 적용
         ///
         /// 프로그램 시작 또는 장비 연결 시에는 AI Agent에 자동 연결하지 않는다.
-        /// 사용자가 [AI CONNECT]를 누른 경우에만 UI의 IP / Port로 1회 연결하고,
-        /// 연결 성공 뒤 RTSP / 모델 / Mapping 정보를 순서대로 적용 및 조회한다.
+        /// CONNECT 입력으로 최초 연결을 시작하고 연결 실패 또는 이후 수신 단절 시 제한된 재시도를 수행한다.
         /// </summary>
         private Task ConnectAiAgentFromSettingAsync()
         {

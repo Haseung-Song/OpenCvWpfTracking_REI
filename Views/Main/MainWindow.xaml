@@ -1735,6 +1735,7 @@
                                 <Grid.RowDefinitions>
                                     <RowDefinition Height="Auto"/>
                                     <RowDefinition Height="Auto"/>
+                                    <RowDefinition Height="Auto"/>
                                     <RowDefinition Height="*"/>
                                 </Grid.RowDefinitions>
 
@@ -1742,27 +1743,28 @@
 
                                     데모 화면에서 제품 브랜드를 우선 확인할 수 있도록
                                     속도 설정과 운용 제어 UI 상단에 고정 표시한다. -->
-                                <StackPanel Grid.Row="0"
-                                    Margin="0,0,0,8">
-                                    <Image x:Name="DeviceBrandLogo" Source="/Images/Demo/TorussControlLogo.png"
-                                        Height="58"
-                                        Margin="0,0,0,10"
-                                        HorizontalAlignment="Stretch"
-                                        Stretch="Uniform"/>
+                                <Image x:Name="DeviceBrandLogo"
+                                    Grid.Row="0"
+                                    Source="/Images/Demo/TorussControlLogo.png"
+                                    Height="58"
+                                    Margin="0,0,0,10"
+                                    HorizontalAlignment="Stretch"
+                                    Stretch="Uniform"/>
 
-                                    <TextBlock Text="장비 제어"
-                                        Foreground="White"
-                                        FontSize="14"
-                                        FontWeight="Bold"
-                                        Margin="0,3,0,0"/>
-                                </StackPanel>
+                                <TextBlock x:Name="DeviceControlHeading"
+                                    Grid.Row="1"
+                                    Text="장비 제어"
+                                    Foreground="White"
+                                    FontSize="14"
+                                    FontWeight="Bold"
+                                    Margin="4,3,0,8"/>
 
                                 <!-- [PAN / TILT] Pelco-D 공통 속도 제어
 
                                     연속 이동 명령의 Data1(Pan) / Data2(Tilt)에 적용하며,
                                     이동 중 값을 변경해도 현재 방향을 유지한 채 즉시 재송신한다.
                                     2026-09-17 Web Agent 운용 규격에 맞춰 UI/전송 범위를 0~60으로 사용한다. -->
-                                <Border Grid.Row="1"
+                                <Border Grid.Row="2"
                                     Margin="0,0,0,7"
                                     Background="#5F666D"
                                     BorderBrush="#95A5B0"
@@ -1816,9 +1818,9 @@
                                                             Mode=TwoWay,
                                                             UpdateSourceTrigger=PropertyChanged}"
                                                 IsEnabled="{Binding IsPanTiltSpeedControlEnabled}"
-                                                Height="23"
+                                                MinHeight="24"
                                                 VerticalAlignment="Center"
-                                                Margin="7,-1,7,0"/>
+                                                Margin="7,2,7,3"/>
                                         </Border>
 
                                         <Border Grid.Row="2"
@@ -1843,7 +1845,7 @@
                                 </Border>
 
                                 <TabControl x:Name="RightPanelTabControl"
-                                    Grid.Row="2"
+                                    Grid.Row="3"
                                     Background="#5F666D"
                                     BorderBrush="#95A5B0"
                                     BorderThickness="1"
@@ -2861,17 +2863,43 @@
                                                                             BorderThickness="1"
                                                                             CornerRadius="4">
                                                                             <StackPanel>
-                                                                                <TextBlock Text="DETECTOR CONNECTION"
-                                                                                    Foreground="#D7E7EE"
-                                                                                    FontWeight="Bold"
-                                                                                    HorizontalAlignment="Center"
-                                                                                    Margin="0,0,0,7"/>
+                                                                                <Grid Margin="0,0,0,7">
+                                                                                    <Grid.ColumnDefinitions>
+                                                                                        <ColumnDefinition Width="Auto"/>
+                                                                                        <ColumnDefinition Width="*"/>
+                                                                                    </Grid.ColumnDefinitions>
+
+                                                                                    <TextBlock Text="DETECTOR CONNECTION"
+                                                                                        Foreground="#D7E7EE"
+                                                                                        FontWeight="Bold"
+                                                                                        VerticalAlignment="Center"/>
+
+                                                                                    <StackPanel Grid.Column="1"
+                                                                                        Orientation="Horizontal"
+                                                                                        HorizontalAlignment="Right"
+                                                                                        VerticalAlignment="Center"
+                                                                                        Margin="8,0,0,0"
+                                                                                        ToolTip="{Binding AiConnectionStatusDetail}">
+                                                                                        <Ellipse Width="8"
+                                                                                            Height="8"
+                                                                                            Fill="{Binding AiConnectionStatusColor}"
+                                                                                            VerticalAlignment="Center"/>
+
+                                                                                        <TextBlock Text="{Binding AiConnectionStatusText}"
+                                                                                            Foreground="{Binding AiConnectionStatusColor}"
+                                                                                            FontSize="10"
+                                                                                            FontWeight="Bold"
+                                                                                            Margin="5,0,0,0"
+                                                                                            VerticalAlignment="Center"/>
+                                                                                    </StackPanel>
+                                                                                </Grid>
                                                                                 <UniformGrid Columns="2">
                                                                                     <Button Content="CONNECT"
                                                                                         Height="30"
                                                                                         Margin="0,0,3,0"
                                                                                         Style="{StaticResource AiSettingButtonStyle}"
                                                                                         Background="#1F4F4A"
+                                                                                        IsEnabled="{Binding CanConnectAiAgent}"
                                                                                         Command="{Binding ConnectAiAgentCommand}"/>
                                                                                     <Button Content="DISCONNECT"
                                                                                         Height="30"
@@ -3007,7 +3035,7 @@
                                                                                         VerticalAlignment="Center"/>
                                                                                     <Slider Grid.Row="0"
                                                                                         Grid.Column="1"
-                                                                                        Margin="8,2"
+                                                                                        Margin="8,3"
                                                                                         Minimum="0"
                                                                                         Maximum="1"
                                                                                         TickFrequency="0.05"
@@ -3026,7 +3054,7 @@
                                                                                         VerticalAlignment="Center"/>
                                                                                     <Slider Grid.Row="1"
                                                                                         Grid.Column="1"
-                                                                                        Margin="8,2"
+                                                                                        Margin="8,3"
                                                                                         Minimum="0"
                                                                                         Maximum="1"
                                                                                         TickFrequency="0.05"
@@ -3045,7 +3073,7 @@
                                                                                         VerticalAlignment="Center"/>
                                                                                     <Slider Grid.Row="2"
                                                                                         Grid.Column="1"
-                                                                                        Margin="8,2"
+                                                                                        Margin="8,3"
                                                                                         Minimum="0"
                                                                                         Maximum="1"
                                                                                         TickFrequency="0.05"
@@ -5386,6 +5414,9 @@
                                                                         <ComboBox Grid.Column="1"
                                                                             Height="30"
                                                                             Margin="5,0"
+                                                                            HorizontalContentAlignment="Left"
+                                                                            VerticalContentAlignment="Center"
+                                                                            Padding="6,0"
                                                                             ItemsSource="{Binding ZoomSyncLevelOptions}"
                                                                             SelectedItem="{Binding SelectedZoomSyncLevel}"
                                                                             DisplayMemberPath="DisplayText"/>
@@ -5407,6 +5438,7 @@
                                                                         <Button Content="APPLY"
                                                                             Height="32"
                                                                             Margin="2"
+                                                                            IsEnabled="{Binding CanApplyZoomSync}"
                                                                             Command="{Binding ApplyZoomSyncCommand}"/>
                                                                         <Button Content="STOP"
                                                                             Height="32"
@@ -5416,9 +5448,10 @@
 
                                                                     <TextBlock Text="{Binding ZoomSyncStatusText}"
                                                                         Foreground="#F6E05E"
-                                                                        FontSize="9"
+                                                                        FontSize="10"
                                                                         FontWeight="Bold"
-                                                                        HorizontalAlignment="Center"
+                                                                        TextAlignment="Center"
+                                                                        TextWrapping="Wrap"
                                                                         Margin="0,6,0,0"/>
                                                                 </StackPanel>
                                                             </Border>
@@ -5501,6 +5534,9 @@
                                                                         <ComboBox Grid.Column="1"
                                                                                   Height="30"
                                                                                   Margin="5,0"
+                                                                                  HorizontalContentAlignment="Left"
+                                                                                  VerticalContentAlignment="Center"
+                                                                                  Padding="6,0"
                                                                                   ItemsSource="{Binding FocusSyncLevelOptions}"
                                                                                   SelectedItem="{Binding SelectedFocusSyncLevel}"
                                                                                   DisplayMemberPath="DisplayText"/>
@@ -5573,134 +5609,138 @@
                                     AUTO SCAN 중에는 PAN/TILT SPEED 영역에 실행 상태와
                                     전용 STOP 버튼을 표시하되, 하단 CURRENT STATUS와
                                     PRESET L / PRESET W 탭의 상태 확인은 계속 허용한다. -->
-                                <!-- 안내창 높이를 행 계산에서 제외하여 잠금 중에도 탭 크기를 유지한다. -->
+                                <!-- 안내창은 장비 제어 제목부터 오른쪽 탭 상단선까지 덮는다. -->
                                 <Canvas x:Name="ControlLockOverlayHost"
-                                    Grid.Row="1" Grid.RowSpan="2" Panel.ZIndex="100">
-                                <Border Width="{Binding ActualWidth, ElementName=ControlLockOverlayHost}"
-                                    Margin="0"
-                                    Padding="12"
-                                    MinHeight="142"
-                                    VerticalAlignment="Center"
-                                    Background="#99000000"
-                                    BorderBrush="#F6E05E"
-                                    BorderThickness="2"
-                                    CornerRadius="5"
-                                    IsHitTestVisible="True">
+                                    Grid.Row="1"
+                                    Grid.RowSpan="2"
+                                    Panel.ZIndex="100"
+                                    ClipToBounds="True">
+                                    <Border Width="{Binding ActualWidth, ElementName=ControlLockOverlayHost}"
+                                        Height="{Binding ActualHeight, ElementName=ControlLockOverlayHost}"
+                                        Padding="12"
+                                        Background="#99000000"
+                                        BorderBrush="#F6E05E"
+                                        BorderThickness="2"
+                                        CornerRadius="5"
+                                        IsHitTestVisible="True">
 
-                                    <Border.Style>
-                                        <Style TargetType="Border">
-                                            <Setter Property="Visibility"
-                                                Value="Collapsed"/>
+                                        <Border.Style>
+                                            <Style TargetType="Border">
+                                                <Setter Property="Visibility"
+                                                    Value="Collapsed"/>
 
-                                            <Style.Triggers>
-                                                <DataTrigger Binding="{Binding IsOperationLockOverlayVisible}"
-                                                    Value="True">
-                                                    <Setter Property="Visibility"
-                                                        Value="Visible"/>
-                                                </DataTrigger>
+                                                <Style.Triggers>
+                                                    <DataTrigger Binding="{Binding IsOperationLockOverlayVisible}"
+                                                        Value="True">
+                                                        <Setter Property="Visibility"
+                                                            Value="Visible"/>
+                                                    </DataTrigger>
 
-                                                <!-- 2026-08-24: AUTO SCAN 상태/STOP은 기존 상단 장비 제어 위치에 표시한다. -->
-                                                <DataTrigger Binding="{Binding IsPresetScanControlLocked}"
-                                                    Value="True">
-                                                    <Setter Property="Visibility"
-                                                        Value="Visible"/>
-                                                </DataTrigger>
-                                            </Style.Triggers>
-                                        </Style>
-                                    </Border.Style>
+                                                    <!-- 2026-08-24: AUTO SCAN 상태/STOP은 기존 상단 장비 제어 위치에 표시한다. -->
+                                                    <DataTrigger Binding="{Binding IsPresetScanControlLocked}"
+                                                        Value="True">
+                                                        <Setter Property="Visibility"
+                                                            Value="Visible"/>
+                                                    </DataTrigger>
+                                                </Style.Triggers>
+                                            </Style>
+                                        </Border.Style>
 
-                                    <StackPanel HorizontalAlignment="Stretch"
-                                        VerticalAlignment="Center">
+                                        <Grid x:Name="ControlLockOverlayContent">
+                                            <Viewbox Stretch="Uniform" StretchDirection="DownOnly">
+                                                <StackPanel Width="{Binding ActualWidth, ElementName=ControlLockOverlayContent}"
+                                                    VerticalAlignment="Center">
 
-                                        <TextBlock Text="{Binding ControlLockTitle}"
-                                            Foreground="#F6E05E"
-                                            FontSize="16.5"
-                                            FontWeight="Bold"
-                                            HorizontalAlignment="Stretch"
-                                            TextAlignment="Center"
-                                            TextWrapping="Wrap"/>
+                                                    <TextBlock Text="{Binding ControlLockTitle}"
+                                                        Foreground="#F6E05E"
+                                                        FontSize="16.5"
+                                                        FontWeight="Bold"
+                                                        HorizontalAlignment="Stretch"
+                                                        TextAlignment="Center"
+                                                        TextWrapping="Wrap"/>
 
-                                        <TextBlock Text="{Binding ControlLockMessage}"
-                                            Foreground="White"
-                                            FontSize="13"
-                                            FontWeight="Bold"
-                                            HorizontalAlignment="Stretch"
-                                            TextAlignment="Center"
-                                            TextWrapping="Wrap"
-                                            Margin="0,6,0,0"/>
+                                                    <TextBlock Text="{Binding ControlLockMessage}"
+                                                        Foreground="White"
+                                                        FontSize="13"
+                                                        FontWeight="Bold"
+                                                        HorizontalAlignment="Stretch"
+                                                        TextAlignment="Center"
+                                                        TextWrapping="Wrap"
+                                                        Margin="0,6,0,0"/>
 
-                                        <TextBlock Text="Control and keyboard inputs are temporarily locked."
-                                            Foreground="#D0D7DE"
-                                            FontSize="9"
-                                            HorizontalAlignment="Stretch"
-                                            TextAlignment="Center"
-                                            TextWrapping="Wrap"
-                                            Margin="0,8,0,0"/>
+                                                    <TextBlock Text="Control and keyboard inputs are temporarily locked."
+                                                        Foreground="#D0D7DE"
+                                                        FontSize="9"
+                                                        HorizontalAlignment="Stretch"
+                                                        TextAlignment="Center"
+                                                        TextWrapping="Wrap"
+                                                        Margin="0,8,0,0"/>
 
-                                        <TextBlock Text="Panorama PT speed is fixed at 15 Level for stable positioning and reduced stitching parallax."
-                                            Foreground="#FFD166"
-                                            FontSize="9.5"
-                                            FontWeight="SemiBold"
-                                            HorizontalAlignment="Stretch"
-                                            TextAlignment="Center"
-                                            TextWrapping="Wrap"
-                                            MaxWidth="360"
-                                            Margin="0,5,0,0">
-                                            <TextBlock.Style>
-                                                <Style TargetType="TextBlock">
-                                                    <Setter Property="Visibility"
-                                                        Value="Collapsed"/>
-                                                    <Style.Triggers>
-                                                        <DataTrigger Binding="{Binding IsPanoramaCaptureRunning}"
-                                                            Value="True">
-                                                            <Setter Property="Visibility"
-                                                                Value="Visible"/>
-                                                        </DataTrigger>
-                                                    </Style.Triggers>
-                                                </Style>
-                                            </TextBlock.Style>
-                                        </TextBlock>
+                                                    <TextBlock Text="Panorama PT speed is fixed at 15 Level for stable positioning and reduced stitching parallax."
+                                                        Foreground="#FFD166"
+                                                        FontSize="9.5"
+                                                        FontWeight="SemiBold"
+                                                        HorizontalAlignment="Stretch"
+                                                        TextAlignment="Center"
+                                                        TextWrapping="Wrap"
+                                                        MaxWidth="360"
+                                                        Margin="0,5,0,0">
+                                                        <TextBlock.Style>
+                                                            <Style TargetType="TextBlock">
+                                                                <Setter Property="Visibility"
+                                                                    Value="Collapsed"/>
+                                                                <Style.Triggers>
+                                                                    <DataTrigger Binding="{Binding IsPanoramaCaptureRunning}"
+                                                                        Value="True">
+                                                                        <Setter Property="Visibility"
+                                                                            Value="Visible"/>
+                                                                    </DataTrigger>
+                                                                </Style.Triggers>
+                                                            </Style>
+                                                        </TextBlock.Style>
+                                                    </TextBlock>
 
-                                        <Button Command="{Binding StopActivePresetScanCommand}"
-                                            Width="180"
-                                            Height="34"
-                                            Margin="0,14,0,0"
-                                            Background="#8B2E2E"
-                                            Foreground="White"
-                                            FontWeight="Bold"
-                                            BorderBrush="#FF6B6B">
+                                                    <Button Command="{Binding StopActivePresetScanCommand}"
+                                                        Width="180"
+                                                        Height="34"
+                                                        Margin="0,14,0,0"
+                                                        Background="#8B2E2E"
+                                                        Foreground="White"
+                                                        FontWeight="Bold"
+                                                        BorderBrush="#FF6B6B">
 
-                                            <Button.Style>
-                                                <Style TargetType="Button">
-                                                    <Setter Property="Content" Value="STOP AUTO SCAN"/>
-                                                    <Setter Property="Visibility"
-                                                        Value="Collapsed"/>
+                                                        <Button.Style>
+                                                            <Style TargetType="Button">
+                                                                <Setter Property="Content" Value="STOP AUTO SCAN"/>
+                                                                <Setter Property="Visibility"
+                                                                    Value="Collapsed"/>
 
-                                                    <Style.Triggers>
-                                                        <DataTrigger Binding="{Binding IsPresetScanControlLocked}"
-                                                            Value="True">
-                                                            <Setter Property="Visibility"
-                                                                Value="Visible"/>
-                                                        </DataTrigger>
-                                                        <DataTrigger Binding="{Binding IsPanoramaPresetRunning}"
-                                                            Value="True">
-                                                            <Setter Property="Visibility" Value="Visible"/>
-                                                            <Setter Property="Content" Value="STOP PRESET"/>
-                                                        </DataTrigger>
-                                                        <DataTrigger Binding="{Binding IsAutoTrackingEnabled}"
-                                                            Value="True">
-                                                            <Setter Property="Visibility" Value="Visible"/>
-                                                            <Setter Property="Content" Value="STOP AUTO TRACKING"/>
-                                                        </DataTrigger>
-                                                    </Style.Triggers>
-                                                </Style>
-                                            </Button.Style>
+                                                                <Style.Triggers>
+                                                                    <DataTrigger Binding="{Binding IsPresetScanControlLocked}"
+                                                                        Value="True">
+                                                                        <Setter Property="Visibility"
+                                                                            Value="Visible"/>
+                                                                    </DataTrigger>
+                                                                    <DataTrigger Binding="{Binding IsPanoramaPresetRunning}"
+                                                                        Value="True">
+                                                                        <Setter Property="Visibility" Value="Visible"/>
+                                                                        <Setter Property="Content" Value="STOP PRESET"/>
+                                                                    </DataTrigger>
+                                                                    <DataTrigger Binding="{Binding IsAutoTrackingEnabled}"
+                                                                        Value="True">
+                                                                        <Setter Property="Visibility" Value="Visible"/>
+                                                                        <Setter Property="Content" Value="STOP AUTO TRACKING"/>
+                                                                    </DataTrigger>
+                                                                </Style.Triggers>
+                                                            </Style>
+                                                        </Button.Style>
 
-                                        </Button>
+                                                    </Button>
 
-                                    </StackPanel>
-
-                                </Border>
+                                                </StackPanel>
+                                            </Viewbox>
+                                        </Grid>
+                                    </Border>
                                 </Canvas>
 
                             </Grid>

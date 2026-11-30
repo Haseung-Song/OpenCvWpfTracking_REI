@@ -108,6 +108,8 @@ namespace OpenCvWpfTracking.ViewModels.Main
         System.Collections.ObjectModel.ObservableCollection<ZoomSyncLevelOption> ZoomSyncLevelOptions { get; }
 
         string ZoomSyncStatusText { get; set; }
+
+        void OnPropertyChanged(string propertyName);
     }
 
     /// <summary>EO·IR 렌즈 동기화 담당 객체입니다. 상태를 보관하고 입력을 받아 결과를 알립니다.</summary>
@@ -131,6 +133,11 @@ namespace OpenCvWpfTracking.ViewModels.Main
         #region [상태 필드]
 
         internal string _irFocusDirectUnavailableSession;
+
+        private int _zoomSyncStopsInProgress;
+
+        internal bool CanApplyZoomSync => _context.LensSyncOperationLock.CurrentCount > 0 &&
+            Volatile.Read(ref _zoomSyncStopsInProgress) == 0;
 
         #endregion
 
@@ -183,47 +190,49 @@ namespace OpenCvWpfTracking.ViewModels.Main
                 return;
             }
 
-            if (!await _context.LensSyncOperationLock.WaitAsync(0))
+            if (!CanApplyZoomSync || !await _context.LensSyncOperationLock.WaitAsync(0))
             {
-                _context.ZoomSyncStatusText = "BUSY / OTHER LENS SYNC RUNNING";
-
                 return;
             }
 
-            await StopZoomSyncAsync();
-
-            // 2026-09-18: 같은 0~1000 값을 두 카메라에 복사하지 않는다.
-            // IR(25~225 mm, 640x512/17um)의 선택 단계에서 목표 HFOV를 구하고,
-            // XV-Z2090HC(6~540 mm)가 같은 HFOV가 되는 별도 위치를 계산한다.
-            ZoomFovTarget fovTarget = _context.FieldOfViewSyncService.CreateTarget(selectedLevel.Level);
-
-            short eoStandardPosition = fovTarget.EoPosition;
-
-            short irStandardPosition = fovTarget.IrPosition;
-
-            ConsoleLogHelper.State("ZOOM SYNC", $"2026-10-02 calibration selected / MODEL=PIECEWISE_LINEAR_IR_TO_EO / " + $"LEVEL={selectedLevel.Level} / EO_TARGET={eoStandardPosition} / IR_TARGET={irStandardPosition}");
-
-            // 최대 단계는 프로토콜의 실제 망원 끝점을 요청해야 한다.
-            // 이전 학습 범위로 환산하면 렌즈가 끝점에 닿기 전에 최대 배율로 오인할 수 있다.
-            // 실제 렌즈가 최대 줌에 도달하기 전에 완료로 보고하지 않게 한다.
-            bool verifyRawTeleEndpoint = _context.IsEnvironmentStatusSelected && selectedLevel.Level == 10;
-
-            int irRawTarget = verifyRawTeleEndpoint ? 1000 : ConvertIrZoomSyncToStatusPosition(irStandardPosition);
-
-            CancellationTokenSource zoomSyncCts = new CancellationTokenSource();
-
-            _context.RooftopZoomSyncCts = zoomSyncCts;
-
-            _context.ZoomSyncStatusText = $"APPLYING LEVEL {selectedLevel.Level}";
-
-            _context.PtzPerformanceScenario = "ZOOM_SYNC";
-
-            bool eoResult = false;
-
-            bool irResult = false;
+            CancellationTokenSource zoomSyncCts = null;
 
             try
             {
+                _context.RooftopZoomSyncCts?.Cancel();
+                zoomSyncCts = new CancellationTokenSource();
+                _context.RooftopZoomSyncCts = zoomSyncCts;
+
+                _context.OnPropertyChanged(nameof(CanApplyZoomSync));
+                _context.ZoomSyncStatusText = $"APPLYING LEVEL {selectedLevel.Level}";
+
+                await StopZoomSyncMotionAsync();
+                zoomSyncCts.Token.ThrowIfCancellationRequested();
+
+                // 2026-09-18: 같은 0~1000 값을 두 카메라에 복사하지 않는다.
+                // IR(25~225 mm, 640x512/17um)의 선택 단계에서 목표 HFOV를 구하고,
+                // XV-Z2090HC(6~540 mm)가 같은 HFOV가 되는 별도 위치를 계산한다.
+                ZoomFovTarget fovTarget = _context.FieldOfViewSyncService.CreateTarget(selectedLevel.Level);
+
+                short eoStandardPosition = fovTarget.EoPosition;
+
+                short irStandardPosition = fovTarget.IrPosition;
+
+                ConsoleLogHelper.State("ZOOM SYNC", $"2026-10-02 calibration selected / MODEL=PIECEWISE_LINEAR_IR_TO_EO / " + $"LEVEL={selectedLevel.Level} / EO_TARGET={eoStandardPosition} / IR_TARGET={irStandardPosition}");
+
+                // 최대 단계는 프로토콜의 실제 망원 끝점을 요청해야 한다.
+                // 이전 학습 범위로 환산하면 렌즈가 끝점에 닿기 전에 최대 배율로 오인할 수 있다.
+                // 실제 렌즈가 최대 줌에 도달하기 전에 완료로 보고하지 않게 한다.
+                bool verifyRawTeleEndpoint = _context.IsEnvironmentStatusSelected && selectedLevel.Level == 10;
+
+                int irRawTarget = verifyRawTeleEndpoint ? 1000 : ConvertIrZoomSyncToStatusPosition(irStandardPosition);
+
+                _context.PtzPerformanceScenario = "ZOOM_SYNC";
+
+                bool eoResult;
+
+                bool irResult;
+
                 long eoStartSequence = Interlocked.Read(ref _context.EoLensStatusVersion);
 
                 Task<bool> irMoveTask = Interlocked.Read(ref _context.IrLensStatusVersion) > 0 ? MoveIrZoomToPositionAsync(irRawTarget, zoomSyncCts.Token, verifyRawTeleEndpoint ? -1 : irStandardPosition, verifyRawTeleEndpoint ? 12 : IrZoomTargetTolerance, syncCalibration: true) : Task.FromResult(false);
@@ -253,6 +262,8 @@ namespace OpenCvWpfTracking.ViewModels.Main
                     irResult = results[1];
                 }
 
+                zoomSyncCts.Token.ThrowIfCancellationRequested();
+
                 ConsoleLogHelper.State("ZOOM SYNC", $"MODEL=MEASURED_LEVEL_0_10_261002_PIECEWISE / LEVEL={selectedLevel.Level} / " + $"EO_COMMANDED={eoStandardPosition} / IR_COMMANDED={irStandardPosition} / " + $"IR_COMMAND_RAW_TARGET={irRawTarget} / EO_ACTUAL={_context.CurrentEoZoom} / " + $"IR_ENDPOINT_MODE={(verifyRawTeleEndpoint ? "RAW_TELE_1000" : "CALIBRATED_SPAN")} / " + $"IR_SETTLED_RAW={_context.CurrentIrZoom} / IR_STANDARD_FINAL={NormalizeIrZoomSyncStatusPosition(_context.CurrentIrZoom)} / " + $"PHYSICAL_MIN={_context.EnvironmentIrZoomPhysicalWideRaw} / PHYSICAL_MAX={_context.EnvironmentIrZoomPhysicalTeleRaw} / " + $"EO_POSITION_ERROR={Math.Abs(_context.CurrentEoZoom - eoStandardPosition)} / " + $"IR_POSITION_ERROR={Math.Abs(NormalizeIrZoomSyncStatusPosition(_context.CurrentIrZoom) - irStandardPosition)} / " + $"EO_DONE={eoResult} / IR_DONE={irResult} / FINAL_RESULT={(eoResult && irResult ? "COMPLETED" : "INCOMPLETE")}");
 
                 // 2026-09-18: 장비 기구 오차로 목표 허용범위를 조금 벗어난 경우를
@@ -277,11 +288,12 @@ namespace OpenCvWpfTracking.ViewModels.Main
                     _context.RooftopZoomSyncCts = null;
                 }
 
-                zoomSyncCts.Dispose();
+                zoomSyncCts?.Dispose();
 
                 _context.PtzPerformanceScenario = "IDLE";
 
                 _context.LensSyncOperationLock.Release();
+                _context.OnPropertyChanged(nameof(CanApplyZoomSync));
             }
         }
 
@@ -380,15 +392,36 @@ namespace OpenCvWpfTracking.ViewModels.Main
         /// </summary>
         internal async Task StopZoomSyncAsync()
         {
-            CancellationTokenSource cts = _context.RooftopZoomSyncCts;
+            Interlocked.Increment(ref _zoomSyncStopsInProgress);
 
-            _context.RooftopZoomSyncCts = null;
-
-            if (cts != null)
+            try
             {
-                cts.Cancel();
-            }
+                _context.OnPropertyChanged(nameof(CanApplyZoomSync));
 
+                CancellationTokenSource cts = _context.RooftopZoomSyncCts;
+                _context.RooftopZoomSyncCts = null;
+                cts?.Cancel();
+
+                await StopZoomSyncMotionAsync();
+
+                _context.ZoomSyncStatusText = "STOPPED";
+            }
+            catch (Exception ex)
+            {
+                _context.ZoomSyncStatusText = "STOP ERROR / CHECK LOG";
+                ConsoleLogHelper.Error("ZOOM SYNC", "Stop failed", ex);
+                throw;
+            }
+            finally
+            {
+                Interlocked.Decrement(ref _zoomSyncStopsInProgress);
+                _context.OnPropertyChanged(nameof(CanApplyZoomSync));
+            }
+        }
+
+        /// <summary>기존 IR 줌 및 해당 CTEC EO 줌의 이동 정지만 요청한다.</summary>
+        private async Task StopZoomSyncMotionAsync()
+        {
             // 2026-09-17: IR 렌즈 전용 Stop만 사용한다.
             // PTZF 전체정지(FF 01 00 00 00 00 01)는 Pan/Tilt까지 중지시키므로
             // Zoom Sync 중지 경로에서는 절대 송신하지 않는다.
@@ -400,8 +433,6 @@ namespace OpenCvWpfTracking.ViewModels.Main
             {
                 await _context.CtecCameraCommandService.StopZoomAsync(ctecSource.ControlIp, ctecSource.ControlUserName, ctecSource.ControlPassword, ctecSource.UseHttps);
             }
-
-            _context.ZoomSyncStatusText = "STOPPED";
         }
 
         /// <summary>

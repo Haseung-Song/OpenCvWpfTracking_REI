@@ -426,20 +426,27 @@ namespace OpenCvWpfTracking
         }
 
         /// <summary>
-        /// 제목 표시줄 로고 위치에 맞춰 시계 배지를 정렬한다.
+        /// 화면에 보이는 TORUSS 로고의 가로 중심에 PC TIME 배지를 정렬한다.
         /// </summary>
         private void AlignPcClockWithLogo(object sender, EventArgs e)
         {
-            if (!IsLoaded || DeviceBrandLogo.ActualWidth <= 0 || TitleBarWindowButtons.ActualWidth <= 0)
+            if (DeviceBrandLogo.ActualWidth <= 0 || TitleBarWindowButtons.ActualWidth <= 0)
             {
                 return;
             }
 
-            Point center = DeviceBrandLogo.TranslatePoint(new Point(DeviceBrandLogo.ActualWidth / 2, 0), TitleBarClockHost);
+            // TorussControlLogo.png의 불투명 범위는 600px 중 x=2~513이다.
+            // 오른쪽 투명 여백을 제외한 중심 비율을 현재 표시 너비에 적용한다.
+            const double logoVisibleCenterRatio = 0.43;
+
+            const double clockHorizontalOffset = 2;
+
+            Point center = DeviceBrandLogo.TranslatePoint(
+                new Point(DeviceBrandLogo.ActualWidth * logoVisibleCenterRatio, 0), TitleBarClockHost);
 
             double buttonLeft = TitleBarWindowButtons.TranslatePoint(new Point(0, 0), TitleBarClockHost).X;
 
-            Rect placement = ClockBadgePlacement(center.X, buttonLeft);
+            Rect placement = ClockBadgePlacement(center.X + clockHorizontalOffset, buttonLeft);
 
             double width = placement.Width, left = placement.X;
 

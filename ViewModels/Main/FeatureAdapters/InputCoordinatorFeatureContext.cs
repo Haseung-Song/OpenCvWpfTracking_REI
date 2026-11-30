@@ -45,11 +45,6 @@ namespace OpenCvWpfTracking.ViewModels.Main
             get { return ref _features.ScreenStateFeature._activeTiltAbsoluteTarget; }
         }
 
-        Services.Communication.AI.IAiDetectorClientServicePort IInputCoordinatorFeatureContext.AiDetectorClientService
-        {
-            get { return _features.Runtime._aiDetectorClientService; }
-        }
-
         Services.Communication.IControlCommandServicePort IInputCoordinatorFeatureContext.ControlCommandService
         {
             get { return _features.Runtime._controlCommandService; }
@@ -84,27 +79,12 @@ namespace OpenCvWpfTracking.ViewModels.Main
             set { _features.CameraFeatureControlFeature._videoCenterBusy = value; }
         }
 
-        string IInputCoordinatorFeatureContext.AiPowerStatusText
-        {
-            get { return _features.PropertiesFeature.AiPowerStatusText; }
-            set { _features.PropertiesFeature.AiPowerStatusText = value; }
-        }
-
         /// <summary>
         /// 진행 중인 Pan / Tilt Absolute 이동 추적값을 초기화한다. 실제 처리는 연결된 기능 객체에 위임한다.
         /// </summary>
         void IInputCoordinatorFeatureContext.ClearActivePanTiltAbsoluteMove()
         {
             _features.MoveControlFeature.ClearActivePanTiltAbsoluteMove();
-        }
-
-        /// <summary>
-        /// 2026-08-25: AI 연결 전환 또는 해제 시 화면 BBox와 ACTIVE 이벤트 상태를 UI Dispatcher에서 함께 정리하여
-        /// 연결이 끊긴 뒤 이전 탐지 결과가 남지 않게 한다. 실제 처리는 연결된 기능 객체에 위임한다.
-        /// </summary>
-        void IInputCoordinatorFeatureContext.ClearAiDetectionState(string reason, bool writeAudit)
-        {
-            _features.AiFeature.ClearAiDetectionState(reason, writeAudit);
         }
 
         byte IInputCoordinatorFeatureContext.EffectivePanTiltSpeedLevel
@@ -187,12 +167,10 @@ namespace OpenCvWpfTracking.ViewModels.Main
             set { _features.PropertiesFeature.PanTiltSpeedLevel = value; }
         }
 
-        /// <summary>
-        /// 접속 및 RTSP URL 변경 때 이전 원본 크기를 무효화한다. 실제 처리는 연결된 기능 객체에 위임한다.
-        /// </summary>
-        void IInputCoordinatorFeatureContext.ResetAiRtspVideoSizes()
+        /// <summary>AI 전송 상태 확인과 필요 시 재연결을 AI 기능에 위임한다.</summary>
+        void IInputCoordinatorFeatureContext.CheckAiConnection()
         {
-            _features.AiFeature.ResetAiRtspVideoSizes();
+            _features.AiFeature.CheckAiConnection();
         }
 
         ControlAgentProfileOption IInputCoordinatorFeatureContext.SelectedControlAgentProfile
@@ -208,14 +186,6 @@ namespace OpenCvWpfTracking.ViewModels.Main
         void IInputCoordinatorFeatureContext.SetActivePanTiltZoomSource(bool isInfrared)
         {
             _features.ContinuousControlFeature.SetActivePanTiltZoomSource(isInfrared);
-        }
-
-        /// <summary>
-        /// AI 연결 상태에 맞춰 로컬 화재·연기 탐지기 사용 상태를 조정한다.
-        /// </summary>
-        void IInputCoordinatorFeatureContext.SetFireSmokeDetectorsForAiConnection(bool enabled, string reason)
-        {
-            _features.SmokeFeature.SetFireSmokeDetectorsForAiConnection(enabled, reason);
         }
 
         /// <summary>

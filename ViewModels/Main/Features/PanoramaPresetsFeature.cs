@@ -135,11 +135,32 @@ namespace OpenCvWpfTracking.ViewModels.Main
 
         internal string _panoramaPresetActiveContext;
 
-        internal bool _panoramaPanTiltConfirmed;
+        private int _activePanoramaPresetNumber;
+
+        private bool _panoramaPanTiltConfirmed;
 
         #endregion
 
         #region [화면 속성과 이벤트]
+
+        internal bool IsPanoramaIrFocusUnconfirmed { get; set; }
+
+        internal string PanoramaPresetArrivalText
+        {
+            get
+            {
+                return IsPanoramaPresetRunning && _panoramaPanTiltConfirmed
+                    ? $"P{_activePanoramaPresetNumber:00} 도착 · 렌즈 복원 중"
+                    : string.Empty;
+            }
+        }
+
+        /// <summary>팬·틸트 도착 확인을 파노라마 단계 표시에 즉시 반영한다.</summary>
+        internal void SetPanoramaPanTiltConfirmed(bool confirmed)
+        {
+            _panoramaPanTiltConfirmed = confirmed;
+            _context.OnPropertyChanged(nameof(PanoramaPresetArrivalText));
+        }
 
         internal bool IsPanoramaPresetRunning
         {
@@ -253,6 +274,8 @@ namespace OpenCvWpfTracking.ViewModels.Main
             var cts = new CancellationTokenSource();
 
             _panoramaPresetActiveContext = context;
+            _activePanoramaPresetNumber = point.Number;
+            IsPanoramaIrFocusUnconfirmed = false;
             _panoramaPresetCts = cts;
 
             NotifyPanoramaPresetLock();

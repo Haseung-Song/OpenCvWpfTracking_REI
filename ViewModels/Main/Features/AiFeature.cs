@@ -3,6 +3,7 @@ using OpenCvWpfTracking.Models.AI;
 using System;
 using System.Collections.Generic;
 using System.Collections.ObjectModel;
+using System.Diagnostics;
 using System.Linq;
 using System.Net.Http;
 using System.Text.RegularExpressions;
@@ -238,34 +239,95 @@ namespace OpenCvWpfTracking.ViewModels.Main
 
         internal int _aiManualConnectionGeneration;
 
+        private int _aiModelListRevision;
+
+        private const int AiReconnectAttempts = 5;
+
+        private const int AiReconnectIntervalMs = 12000;
+
+        private CancellationTokenSource _aiConnectionCts;
+
+        private string _aiConnectedHost;
+
+        private int _aiConnectedPort;
+
+        private string _aiConnectionState = "Disconnected";
+
+        internal string AiConnectionStatusText { get; private set; } = "Disconnected";
+
+        internal string AiConnectionStatusColor => PropertiesFeature.GetRtspConnectionStatusColor(_aiConnectionState);
+
+        internal string AiConnectionStatusDetail { get; private set; } = "";
+
+        internal bool CanConnectAiAgent => _aiConnectionCts == null && !_isApplicationShutdownRequested;
+
         #endregion
 
         #region [동작 처리]
 
-        /// <summary>
-        /// [AI CONNECT] 버튼 기준 수동 연결 및 초기 설정 적용 프로그램 시작 또는 장비 연결 시에는 AI Agent에 자동 연결하지
-        /// 않는다. 사용자가 [AI CONNECT]를 누른 경우에만 UI의 IP / Port로 1회 연결하고, 연결 성공 뒤 RTSP / 모델 /
-        /// Mapping 정보를 순서대로 적용 및 조회한다.
-        /// </summary>
-        internal async Task ConnectAiAgentFromSettingAsync()
+        /// <summary>전송 상태, 재시도 횟수와 설정 상세를 연결 카드에 반영한다.</summary>
+        private void SetAiConnectionStatus(string state, string detail = "", int retry = 0)
         {
-            int generation = Interlocked.Increment(ref _aiManualConnectionGeneration);
+            _aiConnectionState = state;
 
-            _context.AiPowerStatusText = "OFF";
-            _context.AiSettingStatusText = "[AI] Connecting...";
+            AiConnectionStatusText = retry > 0 ? $"{state}... ({retry}/{AiReconnectAttempts})" : state;
 
-            _context.SetFireSmokeDetectorsForAiConnection(false, "AI connect initialization");
+            AiConnectionStatusDetail = detail;
 
-            // 2026-08-25: 재연결 시작 시 이전 연결의 BBox와 ACTIVE 상태를 제거한다.
-            ClearAiDetectionState("Connect initialization");
+            _context.OnPropertyChanged(nameof(AiConnectionStatusText));
+
+            _context.OnPropertyChanged(nameof(AiConnectionStatusColor));
+
+            _context.OnPropertyChanged(nameof(AiConnectionStatusDetail));
+        }
+
+        /// <summary>
+        /// CONNECT를 누르면 화면의 서버 주소로 연결을 시작한다. 최초 연결 실패 시 같은 주소로 제한된 재시도를 수행한다.
+        /// </summary>
+        internal Task ConnectAiAgentFromSettingAsync()
+        {
+            return CanConnectAiAgent
+                ? RunAiConnectionAsync(_context.AiControlAgentIp, _context.AiAgentPort, false)
+                : Task.CompletedTask;
+        }
+
+        /// <summary>사용자가 연결한 AI 세션의 수신 연결이 끊기면 같은 주소의 복구를 시작한다.</summary>
+        internal void CheckAiConnection()
+        {
+            if (CanConnectAiAgent && _aiConnectionState == "Connected" && !_context.AiDetectorClientService.IsConnected)
+            {
+                _ = RunAiConnectionAsync(_aiConnectedHost, _aiConnectedPort, true);
+            }
+        }
+
+        /// <summary>최초 연결 또는 수신 단절 복구를 처리하고, 살아 있는 연결에 기존 초기 설정을 적용한다.</summary>
+        private async Task RunAiConnectionAsync(string host, int port, bool recovering)
+        {
+            var attempt = new CancellationTokenSource();
+
+            _aiConnectionCts = attempt;
+
+            CancellationToken token = attempt.Token;
+
+            Interlocked.Increment(ref _aiManualConnectionGeneration);
 
             try
             {
-                /*
-                 * 과거 Auto Reconnect가 실행된 상태가 남아 있더라도
-                 * 버튼 기반 수동 연결 정책과 충돌하지 않도록 먼저 종료한다.
-                 */
-                // 재연결 취소가 실패해도 소켓 정리는 계속 시도한다.
+                _context.OnPropertyChanged(nameof(CanConnectAiAgent));
+
+                _context.AiPowerStatusText = "OFF";
+
+                _context.AiSettingStatusText = recovering ? "[AI] Reconnecting..." : "[AI] Connecting...";
+
+                SetAiConnectionStatus(recovering ? "Reconnecting" : "Connecting");
+
+                _context.SetFireSmokeDetectorsForAiConnection(false, recovering ? "AI transport lost" : "AI connect initialization");
+
+                ClearAiDetectionState(recovering ? "AI transport lost" : "Connect initialization");
+
+                ResetAiRtspVideoSizes();
+
+                // 서비스의 이전 재연결 작업을 정리하고 현재 연결 처리에서만 재시도를 소유한다.
                 try
                 {
                     _context.AiDetectorClientService.StopAutoReconnect();
@@ -275,104 +337,197 @@ namespace OpenCvWpfTracking.ViewModels.Main
                     _context.AiDetectorClientService.Disconnect();
                 }
 
-                ResetAiRtspVideoSizes();
-
-                bool connected = await _context.AiDetectorClientService.ConnectAsync(_context.AiControlAgentIp, _context.AiAgentPort);
-
-                if (generation != Volatile.Read(ref _aiManualConnectionGeneration))
+                if (string.IsNullOrWhiteSpace(host) || port < 1 || port > 65535)
                 {
+                    _context.AiSettingStatusText = "[AI] Check server address and port";
+
+                    SetAiConnectionStatus("Disconnected", "Check server address and port.");
+
                     return;
                 }
 
-                if (!connected)
+                if (!await ConnectAiTransportAsync(host, port, recovering, token))
                 {
                     _context.AiSettingStatusText = "[AI] Connect Failed";
 
+                    SetAiConnectionStatus("Disconnected", $"Connection failed after {AiReconnectAttempts} retries.");
+
                     return;
                 }
 
+                token.ThrowIfCancellationRequested();
+
+                _aiConnectedHost = host;
+
+                _aiConnectedPort = port;
+
                 _context.AiPowerStatusText = "ON";
+
                 _context.AiSettingStatusText = "[AI] Connected";
+
+                SetAiConnectionStatus("Connected", "Applying detector settings.");
 
                 // 연결 버튼은 AI 통신만 변경하며 VP 기능은 자체 확인란으로 제어한다.
                 _context.SetFireSmokeDetectorsForAiConnection(true, "AI connected");
 
-                if (!await RequestAiDetectorRtspAddressSetAsync())
-                {
-                    if (generation != Volatile.Read(ref _aiManualConnectionGeneration))
-                    {
-                        return;
-                    }
-
-                    _context.AiSettingStatusText = "[AI] RTSP Apply Failed";
-
-                    return;
-                }
-
-                await Task.Delay(300);
-
-                if (generation != Volatile.Read(ref _aiManualConnectionGeneration))
-                {
-                    return;
-                }
-
-                if (!await RequestAiDetectorInfoAsync() || !await RequestAiDetectorRtspAddressAsync() || !await RequestAiDetectorOnnxListAsync())
-                {
-                    if (generation != Volatile.Read(ref _aiManualConnectionGeneration))
-                    {
-                        return;
-                    }
-
-                    _context.AiSettingStatusText = "[AI] Initial Setting Incomplete";
-
-                    return;
-                }
-
-                // 2026-08-31: ONNX 목록 응답이 UI 기본 선택에 반영된 뒤 Mapping을
-                // 전송해야 EO/IR 모두 Real-Time Smoke 모델로 실제 Agent에 적용된다.
-                await WaitForInitialAiModelSelectionAsync();
-
-                if (generation != Volatile.Read(ref _aiManualConnectionGeneration))
-                {
-                    return;
-                }
-
-                if (!await RequestAiDetectorMappingSetAsync() || !await RequestAiDetectorMappingAsync())
-                {
-                    if (generation != Volatile.Read(ref _aiManualConnectionGeneration))
-                    {
-                        return;
-                    }
-
-                    _context.AiSettingStatusText = "[AI] Initial Setting Incomplete";
-
-                    return;
-                }
-
-                // v2.91: CMD56은 Mapping이 아니라 RTSP 원본 영상 크기 응답이다.
-                // 자동 알림을 놓친 경우를 보완하기 위해 EO/IR을 1회 조회한다.
-                await RequestAiDetectorRtspVideoSizeAsync(0);
-
-                await RequestAiDetectorRtspVideoSizeAsync(1);
-
-                if (generation == Volatile.Read(ref _aiManualConnectionGeneration))
-                {
-                    _context.AiSettingStatusText = "[AI] Connect / Setting Complete";
-                }
+                await InitializeAiConnectionAsync(host, token);
+            }
+            catch (OperationCanceledException) when (token.IsCancellationRequested)
+            {
+                // 수동 해제 또는 창 종료의 상태를 유지한다.
             }
             catch (Exception ex)
             {
-                if (generation != Volatile.Read(ref _aiManualConnectionGeneration))
+                if (token.IsCancellationRequested)
                 {
                     return;
                 }
 
                 _context.AiPowerStatusText = "OFF";
+
                 _context.AiSettingStatusText = "[AI] Connect / Setting Incomplete";
+
+                if (_aiConnectionState == "Connected")
+                {
+                    SetAiConnectionStatus("Connected", "Detector settings could not be initialized.");
+                }
+                else
+                {
+                    SetAiConnectionStatus("Disconnected", "Connection failed.");
+                }
 
                 _context.SetFireSmokeDetectorsForAiConnection(false, "AI connect exception");
 
                 ConsoleLogHelper.Error("AI DETECTOR", "Connect / setting exception / " + ex.Message);
+            }
+            finally
+            {
+                _aiConnectionCts = null;
+
+                attempt.Dispose();
+
+                if (!_isApplicationShutdownRequested)
+                {
+                    _context.OnPropertyChanged(nameof(CanConnectAiAgent));
+                }
+            }
+        }
+
+        /// <summary>현재 연결 기준 시각부터 12초 간격으로 최대 다섯 번 TCP 재연결을 시도한다.</summary>
+        private async Task<bool> ConnectAiTransportAsync(string host, int port, bool recovering, CancellationToken token)
+        {
+            var stopwatch = Stopwatch.StartNew();
+
+            if (!recovering)
+            {
+                bool connected = await _context.AiDetectorClientService.ConnectAsync(host, port);
+
+                token.ThrowIfCancellationRequested();
+
+                if (connected && _context.AiDetectorClientService.IsConnected)
+                {
+                    return true;
+                }
+            }
+
+            for (int retry = 1; retry <= AiReconnectAttempts; retry++)
+            {
+                token.ThrowIfCancellationRequested();
+
+                SetAiConnectionStatus("Reconnecting", $"Retry {retry} of {AiReconnectAttempts}.", retry);
+
+                int waitMs = (int)Math.Max(0, retry * AiReconnectIntervalMs - stopwatch.ElapsedMilliseconds);
+
+                await Task.Delay(waitMs, token);
+
+                token.ThrowIfCancellationRequested();
+
+                ConsoleLogHelper.State("AI TCP", $"Reconnect attempt {retry}/{AiReconnectAttempts}");
+
+                bool connected = await _context.AiDetectorClientService.ConnectAsync(host, port);
+
+                token.ThrowIfCancellationRequested();
+
+                if (connected && _context.AiDetectorClientService.IsConnected)
+                {
+                    return true;
+                }
+            }
+
+            ConsoleLogHelper.Warning("AI TCP", $"Reconnect exhausted / ATTEMPTS={AiReconnectAttempts}");
+
+            return false;
+        }
+
+        /// <summary>연결 후 기존 RTSP, 모델, 매핑 초기화를 순서대로 실행한다.</summary>
+        private async Task InitializeAiConnectionAsync(string host, CancellationToken token)
+        {
+            bool rtspApplied = await RequestAiDetectorRtspAddressSetAsync();
+
+            token.ThrowIfCancellationRequested();
+
+            if (!rtspApplied)
+            {
+                _context.AiSettingStatusText = "[AI] RTSP Apply Failed";
+
+                SetAiConnectionStatus("Connected", "RTSP address update failed.");
+
+                return;
+            }
+
+            await Task.Delay(300, token);
+
+            SetAiConnectionStatus("Connected", "Loading detector models.");
+
+            int modelListRevision = _aiModelListRevision;
+
+            bool hasSettings = await RequestAiDetectorInfoAsync() &&
+                !token.IsCancellationRequested && await RequestAiDetectorRtspAddressAsync() &&
+                !token.IsCancellationRequested && await RequestAiDetectorOnnxListAsync(host, token);
+
+            token.ThrowIfCancellationRequested();
+
+            if (!hasSettings)
+            {
+                _context.AiSettingStatusText = "[AI] Initial Setting Incomplete";
+
+                SetAiConnectionStatus("Connected", "Detector model request failed.");
+
+                return;
+            }
+
+            // ONNX 목록 응답이 UI 기본 선택으로 반영된 뒤 기존 Mapping을 전송한다.
+            await WaitForInitialAiModelSelectionAsync(token);
+
+            bool hasMapping = await RequestAiDetectorMappingSetAsync() && !token.IsCancellationRequested &&
+                await RequestAiDetectorMappingAsync();
+
+            token.ThrowIfCancellationRequested();
+
+            if (!hasMapping)
+            {
+                _context.AiSettingStatusText = "[AI] Initial Setting Incomplete";
+
+                SetAiConnectionStatus("Connected", "Detector mapping could not be confirmed.");
+
+                return;
+            }
+
+            // CMD56 원본 크기 알림을 놓친 경우를 보완하기 위해 EO/IR을 1회 조회한다.
+            await RequestAiDetectorRtspVideoSizeAsync(0);
+
+            token.ThrowIfCancellationRequested();
+
+            await RequestAiDetectorRtspVideoSizeAsync(1);
+
+            token.ThrowIfCancellationRequested();
+
+            if (_context.AiDetectorClientService.IsConnected)
+            {
+                _context.AiSettingStatusText = "[AI] Connect / Setting Complete";
+
+                SetAiConnectionStatus("Connected", modelListRevision == _aiModelListRevision || _context.AiOnnxList.Count == 0
+                    ? "Detector model list unconfirmed." : "");
             }
         }
 
@@ -380,7 +535,7 @@ namespace OpenCvWpfTracking.ViewModels.Main
         /// 2026-08-31: 최초 연결의 ONNX 목록 응답과 기본 모델 선택 완료를 제한 시간 동안 기다린다. 응답이 늦거나 모델이 없는 경우에는
         /// 기존 선택값으로 계속 연결한다.
         /// </summary>
-        internal async Task WaitForInitialAiModelSelectionAsync()
+        internal async Task WaitForInitialAiModelSelectionAsync(CancellationToken token)
         {
             const string DefaultModelName = "Real-Time-Smoke-Fire-Detection-YOLO11n-main.onnx";
 
@@ -391,7 +546,7 @@ namespace OpenCvWpfTracking.ViewModels.Main
                     return;
                 }
 
-                await Task.Delay(75);
+                await Task.Delay(75, token);
             }
 
             ConsoleLogHelper.Warning("AI DETECTOR", "Default smoke model selection timeout; current mapping will be used");
@@ -406,6 +561,8 @@ namespace OpenCvWpfTracking.ViewModels.Main
             _context.StopAutoTracking("DisconnectAiAgent");
 
             Interlocked.Increment(ref _aiManualConnectionGeneration);
+
+            _aiConnectionCts?.Cancel();
 
             // 전체 해제는 단순 통신 상태 변경이 아니라 사용자의 기능 해제 요청이다.
             // AI 소켓이 이미 끊겨 있어도 소켓 정리 전에 기능 해제를 적용한다.
@@ -424,6 +581,7 @@ namespace OpenCvWpfTracking.ViewModels.Main
 
             _context.AiPowerStatusText = "OFF";
             _context.AiSettingStatusText = "[AI] Disconnecting...";
+            SetAiConnectionStatus("Disconnected");
 
             try
             {
@@ -449,6 +607,7 @@ namespace OpenCvWpfTracking.ViewModels.Main
                 _context.SetFireSmokeDetectorsForAiConnection(false, "AI disconnect exception");
 
                 _context.AiSettingStatusText = "[AI] Disconnect Incomplete";
+                SetAiConnectionStatus("Disconnected", "Check disconnection status.");
 
                 ConsoleLogHelper.Error("AI DETECTOR", "Manual disconnect exception", ex);
             }
@@ -1028,6 +1187,8 @@ namespace OpenCvWpfTracking.ViewModels.Main
 
             ConsoleLogHelper.State("APPLICATION / SHUTDOWN", "ViewModel resource cleanup started");
 
+            _aiConnectionCts?.Cancel();
+
             try
             {
                 _context.TestProgramEventTimer?.Stop();
@@ -1222,12 +1383,20 @@ namespace OpenCvWpfTracking.ViewModels.Main
         /// [ONNX/HEF] 파일 목록 조회 요청 2026-08-25: 웹 설정 API(5101/api/config)를 우선 사용한다. HTTP
         /// 조회가 실패하거나 모델이 없을 때만 기존 TCP CMD 04/53으로 복귀한다.
         /// </summary>
-        internal async Task<bool> RequestAiDetectorOnnxListAsync()
+        internal Task<bool> RequestAiDetectorOnnxListAsync()
         {
-            if (await TryLoadAiDetectorModelListFromHttpAsync())
+            return RequestAiDetectorOnnxListAsync(_context.AiControlAgentIpState, CancellationToken.None);
+        }
+
+        /// <summary>연결에서 지정한 서버의 모델 목록을 조회하고 필요 시 기존 TCP 요청을 보낸다.</summary>
+        private async Task<bool> RequestAiDetectorOnnxListAsync(string host, CancellationToken token)
+        {
+            if (await TryLoadAiDetectorModelListFromHttpAsync(host, token))
             {
                 return true;
             }
+
+            token.ThrowIfCancellationRequested();
 
             byte[] packet = _context.AiPacketBuilder.BuildOnnxListRequest();
 
@@ -1240,16 +1409,16 @@ namespace OpenCvWpfTracking.ViewModels.Main
         /// 2026-08-25: AI 웹 뷰어 설정 API에서 ONNX/HEF 파일명을 읽어 기존 AiOnnxList에 반영한다. 모델 파일 자체는
         /// 다운로드하지 않는다.
         /// </summary>
-        internal async Task<bool> TryLoadAiDetectorModelListFromHttpAsync()
+        private async Task<bool> TryLoadAiDetectorModelListFromHttpAsync(string host, CancellationToken token)
         {
             try
             {
-                if (string.IsNullOrWhiteSpace(_context.AiControlAgentIpState))
+                if (string.IsNullOrWhiteSpace(host))
                 {
                     return false;
                 }
 
-                Uri configUri = new UriBuilder(Uri.UriSchemeHttp, _context.AiControlAgentIpState.Trim(), 5101, "api/config").Uri;
+                Uri configUri = new UriBuilder(Uri.UriSchemeHttp, host.Trim(), 5101, "api/config").Uri;
 
                 using (HttpClientHandler handler = new HttpClientHandler
                 {
@@ -1261,23 +1430,34 @@ namespace OpenCvWpfTracking.ViewModels.Main
                 {
                     client.Timeout = TimeSpan.FromSeconds(3);
 
-                    string json = await client.GetStringAsync(configUri);
-
-                    List<AiOnnxInfo> models = ParseAiModelsFromHttpConfig(json);
-
-                    if (models.Count == 0)
+                    using (HttpResponseMessage response = await client.GetAsync(configUri, token))
                     {
-                        ConsoleLogHelper.Warning("AI MODEL / HTTP", "Config response contained no ONNX/HEF model names");
+                        response.EnsureSuccessStatusCode();
 
-                        return false;
+                        string json = await response.Content.ReadAsStringAsync();
+
+                        token.ThrowIfCancellationRequested();
+
+                        List<AiOnnxInfo> models = ParseAiModelsFromHttpConfig(json);
+
+                        if (models.Count == 0)
+                        {
+                            ConsoleLogHelper.Warning("AI MODEL / HTTP", "Config response contained no ONNX/HEF model names");
+
+                            return false;
+                        }
+
+                        UpdateAiOnnxList(models);
+
+                        ConsoleLogHelper.State("AI MODEL / HTTP", "Model and class list loaded / HOST=" + host + " / PORT=5101 / COUNT=" + models.Count + " / CLASS_COUNT=" + models.Sum(model => model.Classes.Count));
+
+                        return true;
                     }
-
-                    UpdateAiOnnxList(models);
-
-                    ConsoleLogHelper.State("AI MODEL / HTTP", "Model and class list loaded / HOST=" + _context.AiControlAgentIpState + " / PORT=5101 / COUNT=" + models.Count + " / CLASS_COUNT=" + models.Sum(model => model.Classes.Count));
-
-                    return true;
                 }
+            }
+            catch (OperationCanceledException) when (token.IsCancellationRequested)
+            {
+                throw;
             }
             catch (Exception exception)
             {
@@ -1718,6 +1898,14 @@ namespace OpenCvWpfTracking.ViewModels.Main
                 _context.OnPropertyChanged(nameof(_context.AiRtsp0OnnxIndex));
 
                 _context.OnPropertyChanged(nameof(_context.AiRtsp1OnnxIndex));
+
+                _aiModelListRevision++;
+
+                if (onnxList.Count > 0 && AiConnectionStatusDetail == "Detector model list unconfirmed." &&
+                    _context.AiDetectorClientService.IsConnected)
+                {
+                    SetAiConnectionStatus("Connected");
+                }
             }, "Model list update");
         }
 

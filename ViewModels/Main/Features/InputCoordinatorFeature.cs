@@ -27,8 +27,6 @@ namespace OpenCvWpfTracking.ViewModels.Main
 
         ref double? ActiveTiltAbsoluteTarget { get; }
 
-        Services.Communication.AI.IAiDetectorClientServicePort AiDetectorClientService { get; }
-
         Services.Communication.IControlCommandServicePort ControlCommandService { get; }
 
         ContinuousMoveType CurrentMoveType { get; set; }
@@ -41,8 +39,6 @@ namespace OpenCvWpfTracking.ViewModels.Main
 
         bool VideoCenterBusy { get; set; }
 
-        string AiPowerStatusText { get; set; }
-
         /// <summary>
         /// 진행 중인 Pan / Tilt Absolute 이동 추적값을 초기화한다.
         /// </summary>
@@ -52,8 +48,6 @@ namespace OpenCvWpfTracking.ViewModels.Main
         /// 2026-08-25: AI 연결 전환 또는 해제 시 화면 BBox와 ACTIVE 이벤트 상태를 UI Dispatcher에서 함께 정리하여
         /// 연결이 끊긴 뒤 이전 탐지 결과가 남지 않게 한다.
         /// </summary>
-        void ClearAiDetectionState(string reason, bool writeAudit = true);
-
         byte EffectivePanTiltSpeedLevel { get; }
 
         double EoDisplayZoomRatio { get; }
@@ -97,7 +91,7 @@ namespace OpenCvWpfTracking.ViewModels.Main
         /// <summary>
         /// 접속 및 RTSP URL 변경 때 이전 원본 크기를 무효화한다.
         /// </summary>
-        void ResetAiRtspVideoSizes();
+        void CheckAiConnection();
 
         ControlAgentProfileOption SelectedControlAgentProfile { get; set; }
 
@@ -110,8 +104,6 @@ namespace OpenCvWpfTracking.ViewModels.Main
         /// <summary>
         /// AI 연결 상태에 맞춰 로컬 화재·연기 탐지기 사용 상태를 조정한다.
         /// </summary>
-        void SetFireSmokeDetectorsForAiConnection(bool enabled, string reason);
-
         /// <summary>
         /// EO 초점을 Far 방향으로 연속 이동하기 시작한다.
         /// </summary>
@@ -664,16 +656,7 @@ namespace OpenCvWpfTracking.ViewModels.Main
 
                 _context.TickSpecialFeatures();
 
-                if (_context.AiPowerStatusText == "ON" && !_context.AiDetectorClientService.IsConnected)
-                {
-                    _context.AiPowerStatusText = "OFF";
-
-                    _context.ClearAiDetectionState("AI transport lost");
-
-                    _context.SetFireSmokeDetectorsForAiConnection(false, "AI transport lost");
-
-                    _context.ResetAiRtspVideoSizes();
-                }
+                _context.CheckAiConnection();
 
                 _context.TickDigitalEstimate();
 

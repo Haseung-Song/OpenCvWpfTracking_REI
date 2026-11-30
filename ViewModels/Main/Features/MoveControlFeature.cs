@@ -65,7 +65,9 @@ namespace OpenCvWpfTracking.ViewModels.Main
 
         ref global::System.Threading.CancellationTokenSource MoveControlPanCts { get; }
 
-        bool PanoramaPanTiltConfirmed { get; set; }
+        bool PanoramaPanTiltConfirmed { set; }
+
+        bool IsPanoramaIrFocusUnconfirmed { set; }
 
         CancellationTokenSource PanoramaPresetCts { get; set; }
 
@@ -1728,6 +1730,11 @@ namespace OpenCvWpfTracking.ViewModels.Main
             if (eoResult && !eoAlreadyAtTarget && (_context.IsEnvironmentStatusSelected || _context.ConnectedEoCtecSource == null))
             {
                 eoResult = await _context.WaitPresetEoLensTargetAsync(safeEoPosition, false, eoCommandTicks, cancellationToken, eoTolerance);
+            }
+
+            if (_context.IsPanoramaPresetRunning)
+            {
+                _context.IsPanoramaIrFocusUnconfirmed = eoResult && !irResult;
             }
 
             ConsoleLogHelper.State("PRESET LENS", "FOCUS / EO_TARGET=" + safeEoPosition + " / IR_STANDARD_TARGET=" + safeIrStandardPosition + " / IR_ACTUAL=" + GetCurrentIrFocusStandardPosition() + " / EO_RESULT=" + eoResult + " / IR_RESULT=" + irResult);

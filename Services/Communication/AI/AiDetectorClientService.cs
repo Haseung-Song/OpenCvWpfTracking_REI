@@ -145,6 +145,8 @@ namespace OpenCvWpfTracking.Services.Communication.AI
 
                     tcpClient.Close();
 
+                    ConsoleLogHelper.Warning("AI TCP", "Connect timeout / LIMIT_MS=1500");
+
                     return false;
                 }
 

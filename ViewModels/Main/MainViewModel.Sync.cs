@@ -10,6 +10,11 @@ namespace OpenCvWpfTracking.ViewModels.Main
     /// </summary>
     public partial class MainViewModel
     {
+        public bool CanApplyZoomSync
+        {
+            get { return _syncFeature.CanApplyZoomSync; }
+        }
+
         /// <summary>
         /// 줌 동기화 선택을 목록의 이전 단계로 이동한다.
         /// </summary>

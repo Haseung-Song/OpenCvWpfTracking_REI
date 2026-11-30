@@ -6,6 +6,16 @@ namespace OpenCvWpfTracking.ViewModels.Main
     public partial class MainViewModel
     {
 
+        public string PanoramaPresetArrivalText
+        {
+            get { return _panoramaPresetsFeature.PanoramaPresetArrivalText; }
+        }
+
+        public bool IsPanoramaIrFocusUnconfirmed
+        {
+            get { return _panoramaPresetsFeature.IsPanoramaIrFocusUnconfirmed; }
+        }
+
         public bool IsPanoramaPresetRunning
         {
             get { return _panoramaPresetsFeature.IsPanoramaPresetRunning; }

@@ -8,7 +8,7 @@ using System.Windows.Threading;
 
 namespace OpenCvWpfTracking
 {
-    /// <summary>오른쪽 패널의 스크롤 양 끝에서 화면에 걸친 문구와 조작 행을 정리한다.</summary>
+    /// <summary>오른쪽 패널의 스크롤 양 끝에서 걸친 문구와 조작 행을 정리하고, 중간 위치에서도 슬라이더 행을 보호한다.</summary>
     public static class RightPanelScrollLayout
     {
         public static readonly DependencyProperty IsEnabledProperty = DependencyProperty.RegisterAttached(
@@ -101,7 +101,7 @@ namespace OpenCvWpfTracking
             /// <summary>같은 레이아웃 단계에서 발생한 갱신 요청을 한 번으로 합친다.</summary>
             private void QueueUpdate()
             {
-                if (!IsAtScrollableEndpoint)
+                if (_viewer.ScrollableHeight <= EdgeTolerance)
                 {
                     ClearEdgeClip();
                     return;
@@ -109,16 +109,16 @@ namespace OpenCvWpfTracking
 
                 if (_update == null && !_viewer.Dispatcher.HasShutdownStarted)
                 {
-                    _update = _viewer.Dispatcher.BeginInvoke(DispatcherPriority.Loaded, new Action(UpdateEndpoint));
+                    _update = _viewer.Dispatcher.BeginInvoke(DispatcherPriority.Loaded, new Action(UpdateViewportClip));
                 }
             }
 
-            /// <summary>스크롤 양 끝에서 경계에 걸친 행을 제외할 표시 범위를 적용한다.</summary>
-            private void UpdateEndpoint()
+            /// <summary>현재 스크롤 위치에서 경계에 걸친 항목을 제외할 표시 범위를 적용한다.</summary>
+            private void UpdateViewportClip()
             {
                 _update = null;
 
-                if (!IsAtScrollableEndpoint)
+                if (_viewer.ScrollableHeight <= EdgeTolerance)
                 {
                     ClearEdgeClip();
                     return;
@@ -138,7 +138,7 @@ namespace OpenCvWpfTracking
                 }
 
                 var rows = new List<Rect>();
-                CollectRows(viewport, viewport, rows);
+                CollectRows(viewport, viewport, rows, includeAllRows: IsAtScrollableEndpoint);
 
                 // 위·아래에서 행 가운데를 자르는 경우에만 가장 가까운 행 경계까지 표시 범위를 줄인다.
                 // Clip만 적용해 원래 스크롤 범위, 입력 위치와 기본 화면의 높이를 유지한다.
@@ -182,7 +182,7 @@ namespace OpenCvWpfTracking
             }
 
             /// <summary>뷰포트 좌표에서 문구와 개별 입력 컨트롤의 배치 범위를 수집한다.</summary>
-            private static void CollectRows(DependencyObject node, ScrollContentPresenter viewport, List<Rect> rows)
+            private static void CollectRows(DependencyObject node, ScrollContentPresenter viewport, List<Rect> rows, bool includeAllRows)
             {
                 if (node is FrameworkElement element)
                 {
@@ -191,8 +191,8 @@ namespace OpenCvWpfTracking
                         return;
                     }
 
-                    if (element is TextBlock || element is ButtonBase || element is TextBoxBase ||
-                        element is ComboBox || element is Slider || element is Label)
+                    if (element is Slider || includeAllRows && (element is TextBlock || element is ButtonBase ||
+                        element is TextBoxBase || element is ComboBox || element is Label))
                     {
                         if (!(element is TextBlock text) || !string.IsNullOrWhiteSpace(text.Text))
                         {
@@ -204,13 +204,16 @@ namespace OpenCvWpfTracking
                             }
                         }
 
-                        return;
+                        if (element is Slider || element is TextBlock)
+                        {
+                            return;
+                        }
                     }
                 }
 
                 for (int index = 0; index < VisualTreeHelper.GetChildrenCount(node); index++)
                 {
-                    CollectRows(VisualTreeHelper.GetChild(node, index), viewport, rows);
+                    CollectRows(VisualTreeHelper.GetChild(node, index), viewport, rows, includeAllRows);
                 }
             }
 

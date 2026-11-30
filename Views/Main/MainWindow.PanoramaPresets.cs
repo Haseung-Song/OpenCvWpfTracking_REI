@@ -73,6 +73,18 @@ namespace OpenCvWpfTracking
         /// </summary>
         private void ContextPanels_PropertyChanged(object sender, System.ComponentModel.PropertyChangedEventArgs e)
         {
+            if (e.PropertyName == nameof(vm.PanoramaPresetArrivalText) && !_isMainWindowClosing && vm.IsContextPanelsVisible)
+            {
+                string arrival = vm.PanoramaPresetArrivalText;
+
+                if (!string.IsNullOrEmpty(arrival))
+                {
+                    PanoramaPresetStatusText.Text = arrival;
+                }
+
+                return;
+            }
+
             if (e.PropertyName != nameof(vm.IsContextPanelsVisible) || _isMainWindowClosing)
             {
                 return;
@@ -405,7 +417,7 @@ namespace OpenCvWpfTracking
 
                 bool full = await vm.MovePanoramaPresetAsync(point);
 
-                PanoramaPresetStatusText.Text = "P" + number.ToString("00") + (full ? (string.IsNullOrEmpty(vm.PresetFocusSkipText) ? " PTZF MOVE COMPLETED" : " PTZ MOVE COMPLETED / " + vm.PresetFocusSkipText) : " PT ARRIVED / LENS UNCONFIRMED");
+                PanoramaPresetStatusText.Text = "P" + number.ToString("00") + (full ? (string.IsNullOrEmpty(vm.PresetFocusSkipText) ? " PTZF MOVE COMPLETED" : " PTZ MOVE COMPLETED / " + vm.PresetFocusSkipText) : (vm.IsPanoramaIrFocusUnconfirmed ? " 도착 · IR 초점 미확인" : " 도착 · 렌즈 확인 미완료"));
             }
             catch (OperationCanceledException)
             {
