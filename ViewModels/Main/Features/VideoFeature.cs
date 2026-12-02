@@ -1135,10 +1135,10 @@ namespace OpenCvWpfTracking.ViewModels.Main
             // [UI Thread]에서 [Image Source] 초기화
             //
             App.Current.Dispatcher.Invoke(() =>
-{
-    _context.EOCameraImage = blackBitmap;
-    _context.IRCameraImage = blackBitmap;
-});
+            {
+                _context.EOCameraImage = blackBitmap;
+                _context.IRCameraImage = blackBitmap;
+            });
         }
 
         /// <summary>

@@ -884,14 +884,16 @@ namespace OpenCvWpfTracking.ViewModels.Main
                         // 현재 [EO] 영상 해상도 및 [Zoom] 상태가 반영된
                         // 화면 표시용 좌표로 변환한다.
                         //
-                        List<AiDetectionBox> rtspIndex0DisplayBoxes = result.Boxes.Where(box => box.NormalizedConfidence >= _context.AiDisplayConfidenceThreshold).Select((box, index) =>
-{
-    // 2026-08-26: 화면에 남은 객체 기준으로 1부터 순번을 부여한다.
-    box.DisplayOrder = index + 1;
+                        List<AiDetectionBox> rtspIndex0DisplayBoxes = result.Boxes
+                            .Where(box => box.NormalizedConfidence >= _context.AiDisplayConfidenceThreshold)
+                            .Select((box, index) =>
+                            {
+                                // 2026-08-26: 화면에 남은 객체 기준으로 1부터 순번을 부여한다.
+                                box.DisplayOrder = index + 1;
 
-    return ConvertBoxForDisplay(box, _context.EoVideoWidth, _context.EoVideoHeight);
-
-}).ToList();
+                                return ConvertBoxForDisplay(box, _context.EoVideoWidth, _context.EoVideoHeight);
+                            })
+                            .ToList();
 
                         UpdateDetectionBoxes(_context.EoDetectionBoxes, rtspIndex0DisplayBoxes, 0, receiveTime);
                         break;
@@ -917,14 +919,16 @@ namespace OpenCvWpfTracking.ViewModels.Main
                         // 현재 [IR] 영상 해상도 및 [Zoom] 상태가 반영된
                         // 화면 표시용 좌표로 변환한다.
                         //
-                        List<AiDetectionBox> rtspIndex1DisplayBoxes = result.Boxes.Where(box => box.NormalizedConfidence >= _context.AiDisplayConfidenceThreshold).Select((box, index) =>
-{
-    // 2026-08-26: EO와 동일한 AI BBox 순번 정책을 IR에도 적용한다.
-    box.DisplayOrder = index + 1;
+                        List<AiDetectionBox> rtspIndex1DisplayBoxes = result.Boxes
+                            .Where(box => box.NormalizedConfidence >= _context.AiDisplayConfidenceThreshold)
+                            .Select((box, index) =>
+                            {
+                                // 2026-08-26: EO와 동일한 AI BBox 순번 정책을 IR에도 적용한다.
+                                box.DisplayOrder = index + 1;
 
-    return ConvertBoxForDisplay(box, _context.IrVideoWidth, _context.IrVideoHeight);
-
-}).ToList();
+                                return ConvertBoxForDisplay(box, _context.IrVideoWidth, _context.IrVideoHeight);
+                            })
+                            .ToList();
 
                         UpdateDetectionBoxes(_context.IrDetectionBoxes, rtspIndex1DisplayBoxes, 1, receiveTime);
                         break;
