@@ -25,7 +25,7 @@ namespace OpenCvWpfTracking.Services.Configuration
 
         /// <summary>설정은 작은 메모리 사본으로, 큰 운용 자료는 읽기 전용 파일 스트림으로 압축·암호화한다.</summary>
         private void ExportStreaming(string destination, byte[] key, string password, bool includePanoramas,
-            Action<string> progress, CancellationToken cancellation, bool overwrite)
+            Action<string> progress, CancellationToken cancellation, bool overwrite, Action<int> reportPercent)
         {
             if (!IsReady()) throw new InvalidDataException("장비 보호 설정을 먼저 가져오거나 복원하세요.");
             var secure = new Dictionary<string, byte[]>(StringComparer.OrdinalIgnoreCase);
@@ -49,6 +49,12 @@ namespace OpenCvWpfTracking.Services.Configuration
                 EnsureSpace(destination, checked(total + total / 20 + 1048576));
                 progress?.Invoke("백업 준비 · 압축 전 " + FormatBytes(total) + " / " + (paths.Length + secure.Count) + "개");
                 long completed = 0;
+                Action<long> reportCompression = bytes =>
+                {
+                    completed += bytes;
+                    reportPercent?.Invoke(PercentOfBytes(completed, total, 85));
+                    progress?.Invoke("백업 중 · " + FormatBytes(completed) + " / " + FormatBytes(total));
+                };
 
                 PortableSettingsProtection.WriteStreamingBackup(destination, key, password, output =>
                 {
@@ -62,7 +68,7 @@ namespace OpenCvWpfTracking.Services.Configuration
                         {
                             using (var input = new MemoryStream(item.Value, false))
                                 WriteStreamingEntry(writer, item.Key, input, item.Value.LongLength, cancellation,
-                                    n => { completed += n; progress?.Invoke("백업 중 · " + FormatBytes(completed) + " / " + FormatBytes(total)); });
+                                    reportCompression);
                         }
 
                         foreach (string path in paths)
@@ -74,13 +80,13 @@ namespace OpenCvWpfTracking.Services.Configuration
                             {
                                 string relative = "assets/" + path.Substring(_applicationRoot.Length + 1).Replace('\\', '/');
                                 WriteStreamingEntry(writer, relative, input, input.Length, cancellation,
-                                    n => { completed += n; progress?.Invoke("백업 중 · " + FormatBytes(completed) + " / " + FormatBytes(total)); });
+                                    reportCompression);
                             }
                         }
                     }
 
                     progress?.Invoke("암호화 백업 무결성·복호화 대조 중…");
-                }, cancellation, overwrite);
+                }, cancellation, overwrite, percent => reportPercent?.Invoke(85 + percent * 14 / 100));
             }
             finally
             {
@@ -136,7 +142,7 @@ namespace OpenCvWpfTracking.Services.Configuration
 
         /// <summary>인증한 백업을 순차 복호화하고 암호화 작업 블록에 저장한 뒤 모든 경로·해시·설정을 검증한다.</summary>
         private SettingsRestorePreview PreviewStreaming(string path, byte[] key, string password,
-            Action<string> progress, CancellationToken cancellation)
+            Action<string> progress, CancellationToken cancellation, Action<int> reportPercent)
         {
             var cache = new ProtectedBackupCache(Path.Combine(_store.RootDirectory, "BackupPreview"));
 
@@ -146,7 +152,8 @@ namespace OpenCvWpfTracking.Services.Configuration
                 long total = 0;
                 progress?.Invoke("백업 인증정보·전체 무결성 확인 중…");
 
-                using (var crypto = PortableSettingsProtection.OpenStreamingBackup(path, key, password, cancellation))
+                using (var crypto = PortableSettingsProtection.OpenStreamingBackup(path, key, password, cancellation,
+                    percent => reportPercent?.Invoke(Math.Min(99, percent))))
                 using (var compressed = new DeflateStream(crypto, CompressionMode.Decompress, true))
                 using (var reader = new BinaryReader(compressed, new UTF8Encoding(false, true), true))
                 {
@@ -230,7 +237,8 @@ namespace OpenCvWpfTracking.Services.Configuration
         }
 
         /// <summary>이전 파일을 블록별 DPAPI 기록으로 보존한 뒤 새 자료를 순차 복원한다.</summary>
-        private void RestoreStreaming(SettingsRestorePreview preview, Action<string> progress, CancellationToken cancellation)
+        private void RestoreStreaming(SettingsRestorePreview preview, Action<string> progress, CancellationToken cancellation,
+            Action<int> reportPercent)
         {
             string journal = Path.Combine(_store.RootDirectory, "RestoreJournal.protected");
             if (File.Exists(journal)) throw new IOException("중단된 복원 기록을 먼저 복구해야 합니다.");
@@ -244,6 +252,14 @@ namespace OpenCvWpfTracking.Services.Configuration
                 EnsureSpace(rollbackCache.DirectoryPath, checked(priorBytes + priorBytes / 100 + 1048576));
                 EnsureSpace(_applicationRoot, checked(preview.TotalBytes + preview.TotalBytes / 100 + 1048576));
 
+                long totalBytes = checked(priorBytes + 2 * preview.TotalBytes);
+                long completed = 0;
+                Action<long> reportBytes = bytes =>
+                {
+                    completed += bytes;
+                    reportPercent?.Invoke(PercentOfBytes(completed, totalBytes, 99));
+                };
+
                 foreach (var item in preview.LargeFiles)
                 {
                     cancellation.ThrowIfCancellationRequested();
@@ -255,7 +271,7 @@ namespace OpenCvWpfTracking.Services.Configuration
                     {
                         using (var input = new FileStream(destination, FileMode.Open, FileAccess.Read, FileShare.Read, 65536))
                         {
-                            var prior = rollbackCache.Stage(input, input.Length, cancellation, n => progress?.Invoke("기존 자료 보호 중…"));
+                            var prior = rollbackCache.Stage(input, input.Length, cancellation, reportBytes);
                             rollback[item.Key] = new Dictionary<string, object> { { "token", prior.Token }, { "length", prior.Length }, { "hash", prior.Hash } };
                         }
                     }
@@ -282,14 +298,19 @@ namespace OpenCvWpfTracking.Services.Configuration
                         progress?.Invoke("복원 중 · " + (++index) + " / " + preview.FileCount + "개");
 
                         if (item.Key.StartsWith("secure/", StringComparison.Ordinal))
+                        {
                             _store.Write(Path.GetFileNameWithoutExtension(item.Key), ReadSmall(preview.LargeCache, item.Value));
+                            reportBytes(item.Value.Length);
+                        }
                         else
                         {
                             using (var input = preview.LargeCache.Open(item.Value))
                                 AtomicWriteStreaming(Destination(item.Key), input, item.Value.Length, item.Value.Hash, cancellation,
-                                    n => progress?.Invoke("운용 자료 복원 중 · " + index + " / " + preview.FileCount + "개"));
+                                    reportBytes);
                         }
                     }
+
+                    progress?.Invoke("복원한 자료의 무결성을 확인하는 중…");
 
                     foreach (var item in preview.LargeFiles)
                     {
@@ -297,10 +318,13 @@ namespace OpenCvWpfTracking.Services.Configuration
                         string actual;
 
                         if (item.Key.StartsWith("secure/", StringComparison.Ordinal))
+                        {
                             actual = Hash(Encoding.UTF8.GetBytes(_store.Read(Path.GetFileNameWithoutExtension(item.Key))));
+                            reportBytes(item.Value.Length);
+                        }
                         else
                         {
-                            using (var input = File.OpenRead(Destination(item.Key))) actual = HashStream(input, cancellation);
+                            using (var input = File.OpenRead(Destination(item.Key))) actual = HashStream(input, cancellation, reportBytes);
                         }
 
                         if (actual != item.Value.Hash) throw new IOException("복원 후 파일 대조에 실패했습니다.");
@@ -430,7 +454,7 @@ namespace OpenCvWpfTracking.Services.Configuration
         }
 
         /// <summary>전체 파일을 메모리에 올리지 않고 순차 SHA-256을 구한다.</summary>
-        private static string HashStream(Stream input, CancellationToken cancellation)
+        private static string HashStream(Stream input, CancellationToken cancellation, Action<long> progress = null)
         {
             using (var hash = SHA256.Create())
             {
@@ -443,6 +467,7 @@ namespace OpenCvWpfTracking.Services.Configuration
                     {
                         cancellation.ThrowIfCancellationRequested();
                         hash.TransformBlock(buffer, 0, count, buffer, 0);
+                        progress?.Invoke(count);
                     }
 
                     hash.TransformFinalBlock(new byte[0], 0, 0);
@@ -450,6 +475,12 @@ namespace OpenCvWpfTracking.Services.Configuration
                 }
                 finally { Array.Clear(buffer, 0, buffer.Length); }
             }
+        }
+
+        /// <summary>실제 처리한 바이트를 해당 작업 구간의 진행률로 환산한다.</summary>
+        private static int PercentOfBytes(long processed, long total, int maximum)
+        {
+            return total > 0 ? (int)Math.Min(maximum, processed * (double)maximum / total) : 0;
         }
 
         /// <summary>지원하는 로컬 드라이브의 여유 공간을 확인한다. UNC는 실제 쓰기 오류로 판단한다.</summary>

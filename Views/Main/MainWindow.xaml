@@ -3421,13 +3421,23 @@
                                                                                     HorizontalAlignment="Center" Margin="0,0,0,10"/>
                                                                                 <Button Content="FIRE / SMOKE 구역 설정"
                                                                                     Height="30" Margin="0,0,0,10"
-                                                                                    Style="{StaticResource AiSettingButtonStyle}"
-                                                                                    Background="#3E515E" Click="FireSmokeZoneSettings_Click"/>
+                                                                                    Background="#3E515E" IsEnabled="{Binding CanUseZoneSettings}"
+                                                                                    ToolTipService.ShowOnDisabled="True"
+                                                                                    ToolTip="제어 Agent와 EO 또는 IR 영상이 연결되면 사용할 수 있습니다."
+                                                                                    Click="FireSmokeZoneSettings_Click">
+                                                                                    <Button.Style>
+                                                                                        <Style TargetType="Button" BasedOn="{StaticResource AiSettingButtonStyle}">
+                                                                                            <Style.Triggers>
+                                                                                                <Trigger Property="IsEnabled" Value="False">
+                                                                                                    <Setter Property="Opacity" Value="0.55"/>
+                                                                                                </Trigger>
+                                                                                            </Style.Triggers>
+                                                                                        </Style>
+                                                                                    </Button.Style>
+                                                                                </Button>
                                                                                 <TextBlock Text="{Binding ZoneStatusText, Mode=OneWay}"
                                                                                     Foreground="#BBCDD9" FontSize="10"
                                                                                     TextWrapping="Wrap" LineHeight="18" LineStackingStrategy="BlockLineHeight" Margin="0,0,0,10"/>
-                                                                                <CheckBox Content="등록 구역 표시" Foreground="#BBCDD9"
-                                                                                    Margin="0,0,0,4" IsChecked="{Binding ShowZoneOverlay, Mode=TwoWay}"/>
                                                                             </StackPanel>
                                                                         </Border>
                                                                     </StackPanel>

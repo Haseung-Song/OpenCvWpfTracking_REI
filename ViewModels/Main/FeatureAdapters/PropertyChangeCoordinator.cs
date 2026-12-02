@@ -148,6 +148,13 @@ namespace OpenCvWpfTracking.ViewModels.Main
 
             _context.Publish(propertyName);
 
+            if (propertyName == nameof(MainViewModel.ControlAgentConnectionStatusText) ||
+                propertyName == nameof(MainViewModel.EoConnectionStatusText) ||
+                propertyName == nameof(MainViewModel.IrConnectionStatusText))
+            {
+                _context.Notify(nameof(MainViewModel.CanUseZoneSettings));
+            }
+
             if (propertyName == nameof(MainViewModel.SelectedControlAgentProfile) || propertyName == nameof(MainViewModel.ControlAgentIp) || propertyName == nameof(MainViewModel.ControlAgentPortText) || propertyName == nameof(MainViewModel.EoSourceAddress) || propertyName == nameof(MainViewModel.IrSourceAddress))
             {
                 _context.Notify(nameof(MainViewModel.EoPowerControlStatusText));

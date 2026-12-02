@@ -26,9 +26,6 @@ namespace OpenCvWpfTracking.Services.Configuration
         /// <summary>장비 CSV를 검증·보호 저장하고 장비 수를 반환한다.</summary>
         public int ImportDeviceCsv(string path) => _backup.ImportDeviceCsv(path);
 
-        /// <summary>기존 사용자 설정을 보호 복원 경로로 가져온다.</summary>
-        public void ImportUserSettings(string path) => _backup.ImportUserSettings(path);
-
         /// <summary>작은 헤더만 검사해 암호 입력 필요 여부를 반환한다.</summary>
         public bool RequiresPassword(string path) => PortableSettingsProtection.RequiresPassword(path);
 
@@ -36,25 +33,25 @@ namespace OpenCvWpfTracking.Services.Configuration
         public bool DestinationExists(string path) => File.Exists(path);
 
         /// <summary>키 파일을 필요한 동안만 읽어 기존 스트림 백업 엔진에 전달한다.</summary>
-        public void Export(string path, BackupProtectionOptions options, Action<string> progress, CancellationToken cancellation, bool overwrite)
+        public void Export(string path, BackupProtectionOptions options, Action<string> progress, CancellationToken cancellation, bool overwrite, Action<int> reportPercent = null)
         {
             WithKey(options, key =>
             {
-                _backup.Export(path, key, options.Password, options.IncludePanoramas, progress, cancellation, overwrite);
+                _backup.Export(path, key, options.Password, options.IncludePanoramas, progress, cancellation, overwrite, reportPercent);
                 return true;
             });
         }
 
         /// <summary>백업을 인증·검증하고 키 메모리를 지운 뒤 미리보기를 반환한다.</summary>
-        public SettingsRestorePreview Preview(string path, BackupProtectionOptions options, Action<string> progress, CancellationToken cancellation)
+        public SettingsRestorePreview Preview(string path, BackupProtectionOptions options, Action<string> progress, CancellationToken cancellation, Action<int> reportPercent = null)
         {
-            return WithKey(options, key => _backup.Preview(path, key, options.Password, progress, cancellation));
+            return WithKey(options, key => _backup.Preview(path, key, options.Password, progress, cancellation, reportPercent));
         }
 
         /// <summary>기존 원복 보장 경로로 미리보기를 복원한다.</summary>
-        public void Restore(SettingsRestorePreview preview, Action<string> progress, CancellationToken cancellation)
+        public void Restore(SettingsRestorePreview preview, Action<string> progress, CancellationToken cancellation, Action<int> reportPercent = null)
         {
-            _backup.Restore(preview, progress, cancellation);
+            _backup.Restore(preview, progress, cancellation, reportPercent);
         }
 
         /// <summary>새 복구키 파일 생성 결과를 공통 로그에 기록한다.</summary>

@@ -541,11 +541,11 @@ namespace OpenCvWpfTracking
         private bool _isMainWindowClosing;
 
         /// <summary>
-        /// 구역 설정창을 하나만 열고 닫기·X 종료 모두 같은 메인 화면 복귀 경로를 사용한다.
+        /// 제어와 영상이 연결된 상태에서 구역 설정창을 하나만 열고, 닫기·X 종료는 같은 복귀 경로를 사용한다.
         /// </summary>
         private void FireSmokeZoneSettings_Click(object sender, RoutedEventArgs e)
         {
-            if (!(DataContext is MainViewModel vm))
+            if (!(DataContext is MainViewModel vm) || !vm.CanUseZoneSettings)
             {
                 return;
             }

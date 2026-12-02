@@ -30,11 +30,19 @@ namespace OpenCvWpfTracking.ViewModels.Main
 
         private int _operationVersion;
 
+        private bool _showProgress;
+
+        private int _progressPercent;
+
         public event PropertyChangedEventHandler PropertyChanged;
 
         public bool IsBusy => _isBusy;
 
         public bool CanOperate => !IsBusy;
+
+        public bool ShowProgress => _showProgress;
+
+        public int ProgressPercent => _progressPercent;
 
         public bool CanClose => !IsBusy;
 
@@ -50,8 +58,6 @@ namespace OpenCvWpfTracking.ViewModels.Main
 
         public AsyncRelayCommand ImportDevicesCommand { get; }
 
-        public AsyncRelayCommand ImportUserSettingsCommand { get; }
-
         public AsyncRelayCommand ExportCommand { get; }
 
         public AsyncRelayCommand RestoreCommand { get; }
@@ -65,7 +71,6 @@ namespace OpenCvWpfTracking.ViewModels.Main
             _interaction = interaction ?? throw new ArgumentNullException(nameof(interaction));
             _statusText = service.IsReady() ? "현재 PC의 보호 설정을 읽을 수 있습니다." : "장비 설정을 가져오거나 암호화 백업을 복원하세요.";
             ImportDevicesCommand = new AsyncRelayCommand(() => GuardAsync(ImportDevicesAsync), () => CanOperate);
-            ImportUserSettingsCommand = new AsyncRelayCommand(() => GuardAsync(ImportUserSettingsAsync), () => CanOperate);
             ExportCommand = new AsyncRelayCommand(() => GuardAsync(ExportAsync), () => CanOperate);
             RestoreCommand = new AsyncRelayCommand(() => GuardAsync(RestoreAsync), () => CanOperate);
             CancelCommand = new RelayCommand(Cancel, () => CanCancel);
@@ -78,24 +83,10 @@ namespace OpenCvWpfTracking.ViewModels.Main
             if (path == null || !_interaction.Confirm(ConfigurationNoticeText.Build("장비 설정을 가져옵니다.",
                 "선택한 CSV를 현재 PC의 보호 설정으로 저장합니다.\n원본 파일은 유지하며, 적용 후 프로그램을 다시 실행해야 합니다.", "가져오시겠습니까?"))) return;
 
-            await RunAsync((token, progress) =>
+            await RunAsync((token, progress, reportPercent) =>
             {
                 int count = _service.ImportDeviceCsv(path);
                 return "장비 " + count + "개 보호 저장 완료. 원본 CSV·XLSX·과거 배포본은 자동 삭제하지 않았습니다.";
-            }, true);
-        }
-
-        /// <summary>선택 사용자 설정과 변경 승인을 받은 뒤 보호 저장을 요청한다.</summary>
-        private async Task ImportUserSettingsAsync()
-        {
-            string path = _interaction.ChooseUserSettings();
-            if (path == null || !_interaction.Confirm(ConfigurationNoticeText.Build("사용자 설정을 가져옵니다.",
-                "선택한 user.config의 영상 주소와 선택값을 보호 저장합니다.\n원본은 유지하며 다음 실행부터 적용합니다.", "가져오시겠습니까?"))) return;
-
-            await RunAsync((token, progress) =>
-            {
-                _service.ImportUserSettings(path);
-                return "사용자 영상 주소와 선택값을 보호 저장했습니다.";
             }, true);
         }
 
@@ -128,9 +119,9 @@ namespace OpenCvWpfTracking.ViewModels.Main
                     return;
                 }
 
-                await RunAsync((token, progress) =>
+                await RunAsync((token, progress, reportPercent) =>
                 {
-                    _service.Export(path, options, progress, token, overwrite);
+                    _service.Export(path, options, progress, token, overwrite, reportPercent);
                     return "암호화 백업 저장·복호화 대조 완료. 장비 연결 성공을 의미하지는 않습니다.";
                 }, false, true);
             }
@@ -147,9 +138,9 @@ namespace OpenCvWpfTracking.ViewModels.Main
             {
                 if (options == null) return;
 
-                await RunAsync((token, progress) =>
+                await RunAsync((token, progress, reportPercent) =>
                 {
-                    using (SettingsRestorePreview preview = _service.Preview(path, options, progress, token))
+                    using (SettingsRestorePreview preview = _service.Preview(path, options, progress, token, percent => reportPercent(percent / 2)))
                     {
                         bool accepted = _interaction.Confirm(ConfigurationNoticeText.Build("선택한 백업의 검증을 완료했습니다.",
                             "장비 " + preview.DeviceIds.Length + "개 / 자료 " + preview.FileCount + "개 / " + (preview.TotalBytes / 1048576.0).ToString("F1") + " MB\n장비 ID: " +
@@ -162,7 +153,7 @@ namespace OpenCvWpfTracking.ViewModels.Main
                         }
 
                         token.ThrowIfCancellationRequested();
-                        _service.Restore(preview, progress, token);
+                        _service.Restore(preview, progress, token, percent => reportPercent(50 + percent / 2));
                         return "설정·자료 복원 및 대조 완료. 다시 실행한 뒤 네트워크·모델·영상·AI 매핑을 확인하세요.";
                     }
                 }, true, true);
@@ -178,7 +169,7 @@ namespace OpenCvWpfTracking.ViewModels.Main
         }
 
         /// <summary>작업 스레드 내부에서 예외를 결과로 바꾸고 완료·원복 후에만 조작 상태를 복구한다.</summary>
-        private async Task RunAsync(Func<CancellationToken, Action<string>, string> action, bool changesSettings, bool canCancel = false)
+        private async Task RunAsync(Func<CancellationToken, Action<string>, Action<int>, string> action, bool changesSettings, bool canCancel = false)
         {
             if (IsBusy) return;
             _cancellation = new CancellationTokenSource();
@@ -196,8 +187,28 @@ namespace OpenCvWpfTracking.ViewModels.Main
                 lastProgress = DateTime.UtcNow;
                 ((IProgress<string>)uiProgress).Report(message);
             };
+            int lastPercent = -1;
+            var uiPercent = new Progress<int>(percent =>
+            {
+                if (IsBusy && version == _operationVersion && !_cancelRequested)
+                {
+                    _progressPercent = percent;
+                    Changed(nameof(ProgressPercent));
+                }
+            });
+            Action<int> reportPercent = percent =>
+            {
+                if (percent <= lastPercent || token.IsCancellationRequested) return;
+                lastPercent = percent;
+                ((IProgress<int>)uiPercent).Report(percent);
+            };
+
             _canCancel = canCancel;
             _cancelRequested = false;
+            _progressPercent = 0;
+            _showProgress = canCancel;
+            Changed(nameof(ProgressPercent));
+            Changed(nameof(ShowProgress));
             SetBusy(true);
             StatusText = "검증·보호 처리를 진행 중입니다…";
 
@@ -205,7 +216,7 @@ namespace OpenCvWpfTracking.ViewModels.Main
             {
                 Outcome outcome = await Task.Run(() =>
                 {
-                    try { return new Outcome { Message = action(token, report) }; }
+                    try { return new Outcome { Message = action(token, report, reportPercent) }; }
                     catch (OperationCanceledException) { return new Outcome { Canceled = true }; }
                     catch (Exception error) { return new Outcome { Error = error }; }
                 });
@@ -224,6 +235,13 @@ namespace OpenCvWpfTracking.ViewModels.Main
             }
             finally
             {
+                _showProgress = canCancel && lastPercent == 100 && !_cancelRequested;
+                if (_showProgress)
+                {
+                    _progressPercent = 100;
+                    Changed(nameof(ProgressPercent));
+                }
+                Changed(nameof(ShowProgress));
                 _cancellation.Dispose();
                 _cancellation = null;
                 SetBusy(false);
@@ -264,7 +282,6 @@ namespace OpenCvWpfTracking.ViewModels.Main
         {
             Changed(nameof(CanCancel));
             ImportDevicesCommand.RaiseCanExecuteChanged();
-            ImportUserSettingsCommand.RaiseCanExecuteChanged();
             ExportCommand.RaiseCanExecuteChanged();
             RestoreCommand.RaiseCanExecuteChanged();
             CancelCommand.RaiseCanExecuteChanged();

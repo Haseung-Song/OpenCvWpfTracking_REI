@@ -1,6 +1,7 @@
 ﻿using System;
 using System.ComponentModel;
 using System.Windows;
+using OpenCvWpfTracking.Common;
 using OpenCvWpfTracking.Services.Configuration;
 using OpenCvWpfTracking.Services.Contracts;
 using OpenCvWpfTracking.ViewModels.Main;
@@ -41,10 +42,17 @@ namespace OpenCvWpfTracking.Views.Main
             if (_viewModel.CanClose) DialogResult = !_startup || _service.IsReady();
         }
 
-        /// <summary>정리·원복까지 실제 작업이 끝나기 전에는 제목 표시줄 종료도 막는다.</summary>
+        /// <summary>작업 중에는 창을 유지하고 적용된 설정이 있으면 닫기 전에 재실행 안내를 표시한다.</summary>
         private void Window_Closing(object sender, CancelEventArgs e)
         {
             e.Cancel = !_viewModel.CanClose;
+
+            if (!e.Cancel && !_startup && ChangedSettings)
+            {
+                string message = ConfigurationNoticeText.Build("설정을 교체했습니다.",
+                    "새 설정을 적용하려면 프로그램을 다시 실행하세요.\n현재 프로그램을 종료합니다.");
+                CenteredMessageBox.Show(this, message, "설정 적용 완료", MessageBoxButton.OK, MessageBoxImage.Information);
+            }
         }
     }
 }

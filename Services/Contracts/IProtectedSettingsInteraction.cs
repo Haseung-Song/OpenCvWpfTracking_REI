@@ -8,9 +8,6 @@ namespace OpenCvWpfTracking.Services.Contracts
         /// <summary>가져올 장비 CSV를 선택하며 취소하면 null을 반환한다.</summary>
         string ChooseDeviceCsv();
 
-        /// <summary>가져올 사용자 설정을 선택하며 취소하면 null을 반환한다.</summary>
-        string ChooseUserSettings();
-
         /// <summary>새 백업 저장 위치를 선택하며 취소하면 null을 반환한다.</summary>
         string ChooseExportPath();
 

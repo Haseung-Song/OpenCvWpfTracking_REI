@@ -41,4 +41,6 @@ ResourceDictionaryLocation.SourceAssembly //제네릭 리소스 사전의 위치
 //
 [assembly: AssemblyVersion("1.0.0.0")]
 [assembly: AssemblyFileVersion("35.0.0.0")]
+// 배포 릴리스 버전은 설정 백업 기본 파일명에서 사용한다.
+[assembly: AssemblyMetadata("ReiReleaseVersion", "V35_3")]
 [assembly: AssemblyInformationalVersion("TORUSS V35 RTSP Camera Server / Protected Config 2026-11-20")]

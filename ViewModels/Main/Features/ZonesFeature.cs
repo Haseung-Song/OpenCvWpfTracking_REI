@@ -140,8 +140,6 @@ namespace OpenCvWpfTracking.ViewModels.Main
 
             IrZoneOverlay = new ObservableCollection<ZoneOverlayBox>();
 
-            _showZoneOverlay = true;
-
             _zoneFile = new FireSmokeZoneFile();
 
             _zoneStatus = "구역 미등록";
@@ -155,7 +153,7 @@ namespace OpenCvWpfTracking.ViewModels.Main
 
         #region [상태 필드]
 
-        internal bool _showZoneOverlay;
+        private bool _showZoneOverlay;
 
         internal string _eoZoneSignature;
 
@@ -221,17 +219,39 @@ namespace OpenCvWpfTracking.ViewModels.Main
 
         internal ObservableCollection<ZoneOverlayBox> IrZoneOverlay { get; set; }
 
+        /// <summary>
+        /// 저장 구역의 EO·IR 영상 표시를 전환하고 두 채널의 오버레이를 갱신한다.
+        /// </summary>
         internal bool ShowZoneOverlay
         {
             get { return _showZoneOverlay; }
 
             set
             {
+                if (_showZoneOverlay == value)
+                {
+                    return;
+                }
+
                 _showZoneOverlay = value;
+                _eoZoneSignature = null;
+                _irZoneSignature = null;
 
-                _eoZoneSignature = _irZoneSignature = null;
+                if (value)
+                {
+                    RefreshZoneOverlay(CaptureZoneFrame("EO"), "EO");
+                    RefreshZoneOverlay(CaptureZoneFrame("IR"), "IR");
+                }
+                else
+                {
+                    _eoZoneDisplayCache.Clear();
+                    _irZoneDisplayCache.Clear();
+                    EoZoneOverlay.Clear();
+                    IrZoneOverlay.Clear();
+                }
 
-                _context.OnPropertyChanged();
+                ConsoleLogHelper.State("ZONE OVERLAY", "EO/IR 등록 구역 표시=" + (value ? "ON" : "OFF"));
+                _context.OnPropertyChanged(nameof(ShowZoneOverlay));
             }
         }
 
@@ -361,12 +381,10 @@ namespace OpenCvWpfTracking.ViewModels.Main
                         ConsoleLogHelper.State("ZONE IMAGE MATCH", camera + " / MATCHED=" + registered.Count + " / CHECKED=" + scenes.Length);
                     }
 
-                    if (!ShowZoneOverlay)
+                    if (ShowZoneOverlay)
                     {
-                        continue;
+                        RefreshZoneOverlay(CaptureZoneFrame(camera), camera);
                     }
-
-                    RefreshZoneOverlay(CaptureZoneFrame(camera), camera);
                 }
             }
             catch (Exception ex)
@@ -682,7 +700,8 @@ namespace OpenCvWpfTracking.ViewModels.Main
             {
                 RefreshZoneImageRegistration();
 
-                if (ShowZoneOverlay && _zoneFile.Scenes.Any(scene => scene.Camera == "EO"))
+                // EO 렌즈 상태는 화면 표시 옵션과 관계없이 구역 정합·판정에 사용한다.
+                if (_zoneFile.Scenes.Any(scene => scene.Camera == "EO"))
                 {
                     RefreshZoneLensState();
                 }
@@ -766,7 +785,12 @@ namespace OpenCvWpfTracking.ViewModels.Main
         /// </summary>
         internal void RefreshZoneOverlay(ZoneFrameContext frame, string camera)
         {
-            bool ready = ShowZoneOverlay && ZoneFrameReadiness(frame, false) == null && _context.IsOperationCommandEnabled && !_context.IsPresetScanControlLocked;
+            if (!ShowZoneOverlay)
+            {
+                return;
+            }
+
+            bool ready = ZoneFrameReadiness(frame, false) == null && _context.IsOperationCommandEnabled && !_context.IsPresetScanControlLocked;
 
             var eligible = _zoneFile.Scenes.Where(scene => scene.Camera == camera && scene.Key == frame.Key && !scene.Invalidated && scene.FixedInstallationConfirmed && ZonePresetCurrent(scene)).ToList();
 
@@ -1071,6 +1095,29 @@ namespace OpenCvWpfTracking.ViewModels.Main
             double expectedHeight = sourceHeight * (displayWidth / (double)sourceWidth);
 
             return Math.Abs(displayHeight - expectedHeight) <= 1.0;
+        }
+
+        /// <summary>저장된 장면 중 전달받은 ID만 제거하고 디스크에 반영한다.</summary>
+        internal void DeleteZoneEditorScene(string sceneId, int expectedCalibrationGeneration)
+        {
+            var remainingScenes = _zoneFile.Scenes.Where(scene => scene.Id != sceneId).ToList();
+
+            if (remainingScenes.Count == _zoneFile.Scenes.Count)
+            {
+                return;
+            }
+
+            // 저장본에서만 대상을 제거해 편집창의 다른 미저장 변경이 함께 반영되지 않도록 한다.
+            var data = new FireSmokeZoneFile
+            {
+                Version = _zoneFile.Version,
+                Scenes = remainingScenes,
+                AppliedZeroOperations = _zoneFile.AppliedZeroOperations
+            };
+
+            SaveZoneEditorData(data, expectedCalibrationGeneration);
+
+            ConsoleLogHelper.State("ZONE SCENE DELETE", "삭제 완료 / SCENE_ID=" + sceneId);
         }
 
         /// <summary>

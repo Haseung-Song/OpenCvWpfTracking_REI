@@ -39,10 +39,25 @@ namespace OpenCvWpfTracking.ViewModels.Main
             private set { _zonesFeature.IrZoneOverlay = value; }
         }
 
+        /// <summary>
+        /// 구역 설정 창에서 사용하는 EO·IR 영상의 등록 구역 표시 상태를 가져오거나 설정한다.
+        /// </summary>
         public bool ShowZoneOverlay
         {
             get { return _zonesFeature.ShowZoneOverlay; }
             set { _zonesFeature.ShowZoneOverlay = value; }
+        }
+
+        /// <summary>현재 제어 Agent와 EO·IR 중 한 영상이 연결되어 있는지 확인한다.</summary>
+        public bool CanUseZoneSettings => IsZoneSettingsConnectionReady(
+            ControlAgentConnectionStatusText, EoConnectionStatusText, IrConnectionStatusText);
+
+        /// <summary>제어 및 채널 상태를 받아 구역 설정을 사용할 수 있는지 판단한다.</summary>
+        internal static bool IsZoneSettingsConnectionReady(string controlStatus, string eoStatus, string irStatus)
+        {
+            return string.Equals(controlStatus, "Connected", StringComparison.OrdinalIgnoreCase) &&
+                (string.Equals(eoStatus, "Connected", StringComparison.OrdinalIgnoreCase) ||
+                 string.Equals(irStatus, "Connected", StringComparison.OrdinalIgnoreCase));
         }
 
         public int ZoneCalibrationGeneration
@@ -204,6 +219,12 @@ namespace OpenCvWpfTracking.ViewModels.Main
         public static bool IsZoneReferenceSizeCompatible(int sourceWidth, int sourceHeight, int displayWidth, int displayHeight)
         {
             return ZonesFeature.IsZoneReferenceSizeCompatible(sourceWidth, sourceHeight, displayWidth, displayHeight);
+        }
+
+        /// <summary>현재 원점 세대의 선택 장면을 구역 저장본에서 삭제한다.</summary>
+        internal void DeleteZoneEditorScene(string sceneId, int expectedCalibrationGeneration)
+        {
+            _zonesFeature.DeleteZoneEditorScene(sceneId, expectedCalibrationGeneration);
         }
 
         /// <summary>

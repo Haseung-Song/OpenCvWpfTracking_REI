@@ -7,6 +7,7 @@ using Microsoft.Win32;
 using OpenCvWpfTracking.Services.Configuration;
 using OpenCvWpfTracking.Services.Configuration.Models;
 using OpenCvWpfTracking.Services.Contracts;
+using OpenCvWpfTracking.Views.Main.Interactions;
 
 namespace OpenCvWpfTracking.Views.Main
 {
@@ -31,7 +32,7 @@ namespace OpenCvWpfTracking.Views.Main
             InitializeComponent();
             HeadingText.Text = exporting ? "암호화 백업 만들기" : "백업 확인 · 복원";
             InstructionText.Text = exporting
-                ? "보호 방식을 정한 뒤 저장할 파일을 선택하세요. 복구키는 백업과 따로 보관하세요."
+                ? "암호를 설정하거나 복구키를 선택한 뒤 백업 파일을 저장할 위치를 지정하세요."
                 : "선택한 파일: " + backupName + "\n백업을 만들 때 사용한 " + (passwordProtected ? "암호를 입력하세요." : "복구키 파일을 선택하세요.");
             PasswordHintText.Text = exporting
                 ? "암호는 8~1,024자입니다. 특수문자·한글도 사용할 수 있습니다."
@@ -44,8 +45,9 @@ namespace OpenCvWpfTracking.Views.Main
             IncludePanoramas.Visibility = exporting ? Visibility.Visible : Visibility.Collapsed;
             ConfirmationRow.Height = exporting ? new GridLength(34) : new GridLength(0);
             ConfirmationLabel.Visibility = exporting ? Visibility.Visible : Visibility.Collapsed;
-            UsePassword.IsChecked = !exporting && passwordProtected;
-            UseRecoveryKey.IsChecked = exporting || !passwordProtected;
+            bool usePassword = exporting || passwordProtected;
+            UsePassword.IsChecked = usePassword;
+            UseRecoveryKey.IsChecked = !usePassword;
             UpdateMode();
             ShowPassword_Changed(this, null);
             Width = Math.Min(Width, SystemParameters.WorkArea.Width * 0.9);
@@ -131,7 +133,7 @@ namespace OpenCvWpfTracking.Views.Main
                     {
                         if (File.Exists(dialog.FileName))
                         {
-                            if (MessageBox.Show(this, ConfigurationNoticeText.Build("이미 있는 복구키 파일입니다.", "새 키로 교체하면 이전 백업을 복원하지 못할 수 있습니다.\n선택한 기존 키를 다시 생성하지 않고 사용합니다.", "이 복구키를 그대로 사용하시겠습니까?"),
+                            if (CenteredMessageBox.Show(this, ConfigurationNoticeText.Build("이미 있는 복구키 파일입니다.", "새 키로 교체하면 이전 백업을 복원하지 못할 수 있습니다.\n선택한 기존 키를 다시 생성하지 않고 사용합니다.", "이 복구키를 그대로 사용하시겠습니까?"),
                                 "기존 복구키 사용", MessageBoxButton.OKCancel, MessageBoxImage.Information) == MessageBoxResult.OK)
                                 SelectKey(dialog.FileName);
                             return;
@@ -205,7 +207,8 @@ namespace OpenCvWpfTracking.Views.Main
             StatusText.Text = message;
             ConfigurationOperationLog.State("백업 보호 방식 입력", "확인 필요");
             if (IsLoaded)
-                MessageBox.Show(this, ConfigurationNoticeText.Build("입력 내용을 확인하세요.", message), "백업 입력 안내", MessageBoxButton.OK, MessageBoxImage.Information);
+                CenteredMessageBox.Show(this, ConfigurationNoticeText.Build("입력 내용을 확인하세요.", message),
+                    "백업 입력 확인", MessageBoxButton.OK, MessageBoxImage.Warning);
         }
 
         /// <summary>체크한 동안만 두 암호를 표시하며 해제 시 표시용 텍스트 사본을 지운다.</summary>

@@ -55,7 +55,8 @@ namespace OpenCvWpfTracking.Services.Configuration
 
         /// <summary>입력 콜백의 자료를 직접 암호화 파일에 쓰고 HMAC 및 복호화 대조 후 새 백업으로 확정한다.</summary>
         public static void WriteStreamingBackup(string destination, byte[] recoveryKey, string password,
-            Action<Stream> writePlaintext, CancellationToken cancellationToken = default(CancellationToken), bool overwrite = false)
+            Action<Stream> writePlaintext, CancellationToken cancellationToken = default(CancellationToken), bool overwrite = false,
+            Action<int> reportVerificationPercent = null)
         {
             destination = Path.GetFullPath(destination);
             var original = new FileInfo(destination);
@@ -133,7 +134,8 @@ namespace OpenCvWpfTracking.Services.Configuration
                     output.Position = 0;
 
                     using (var mac = new HMACSHA256(keys.Skip(32).ToArray()))
-                    using (var bounded = new LimitedReadStream(output, output.Length, true, cancellationToken))
+                    using (var bounded = new LimitedReadStream(output, output.Length, true, cancellationToken,
+                        (processed, total) => reportVerificationPercent?.Invoke((int)(processed * 35.0 / total))))
                     {
                         byte[] tag = mac.ComputeHash(bounded);
                         output.Position = output.Length;
@@ -144,7 +146,8 @@ namespace OpenCvWpfTracking.Services.Configuration
                 }
 
                 // 최종 파일 확정 전에 같은 임시 파일을 인증·복호화하여 처음 쓴 스트림과 대조한다.
-                using (var check = OpenStreamingBackup(temporary, recoveryKey, password, cancellationToken))
+                using (var check = OpenStreamingBackup(temporary, recoveryKey, password, cancellationToken,
+                    percent => reportVerificationPercent?.Invoke(35 + percent * 65 / 100)))
                 using (var hash = SHA256.Create())
                 {
                     if (!Equal(hash.ComputeHash(check), expected))
@@ -184,7 +187,7 @@ namespace OpenCvWpfTracking.Services.Configuration
 
         /// <summary>전체 HMAC을 먼저 확인한 같은 읽기 전용 핸들에서 암호화 본문만 복호화하는 스트림을 반환한다.</summary>
         public static Stream OpenStreamingBackup(string path, byte[] recoveryKey, string password,
-            CancellationToken cancellationToken = default(CancellationToken))
+            CancellationToken cancellationToken = default(CancellationToken), Action<int> reportPercent = null)
         {
             var file = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read, 65536);
             byte[] keys = null;
@@ -221,7 +224,8 @@ namespace OpenCvWpfTracking.Services.Configuration
                     byte[] actual;
 
                     using (var mac = new HMACSHA256(keys.Skip(32).ToArray()))
-                    using (var bounded = new LimitedReadStream(file, file.Length - 32, true, cancellationToken))
+                    using (var bounded = new LimitedReadStream(file, file.Length - 32, true, cancellationToken,
+                        (processed, total) => reportPercent?.Invoke((int)(processed * 50.0 / total))))
                     {
                         actual = mac.ComputeHash(bounded);
                     }
@@ -243,7 +247,9 @@ namespace OpenCvWpfTracking.Services.Configuration
                         aes.Key = keys.Take(32).ToArray();
                         aes.IV = iv;
                         var result = new AuthenticatedReadStream(new CryptoStream(
-                            new LimitedReadStream(file, length, false, cancellationToken), aes.CreateDecryptor(), CryptoStreamMode.Read), file);
+                            new LimitedReadStream(file, length, false, cancellationToken,
+                                (processed, total) => reportPercent?.Invoke(50 + (int)(processed * 50.0 / total))),
+                            aes.CreateDecryptor(), CryptoStreamMode.Read), file);
                         file = null;
                         return result;
                     }
@@ -384,13 +390,20 @@ namespace OpenCvWpfTracking.Services.Configuration
             private readonly Stream _input;
             private readonly bool _leaveOpen;
             private readonly CancellationToken _cancellation;
+            private readonly long _length;
+
+            private readonly Action<long, long> _reportRead;
+
             private long _remaining;
 
             /// <summary>읽기 범위와 스트림 소유권, 취소 토큰을 지정한다.</summary>
-            public LimitedReadStream(Stream input, long count, bool leaveOpen, CancellationToken cancellation)
+            public LimitedReadStream(Stream input, long count, bool leaveOpen, CancellationToken cancellation,
+                Action<long, long> reportRead = null)
             {
                 _input = input;
                 _remaining = count;
+                _length = count;
+                _reportRead = reportRead;
                 _leaveOpen = leaveOpen;
                 _cancellation = cancellation;
             }
@@ -423,6 +436,7 @@ namespace OpenCvWpfTracking.Services.Configuration
                 }
 
                 _remaining -= read;
+                _reportRead?.Invoke(_length - _remaining, _length);
                 return read;
             }
 

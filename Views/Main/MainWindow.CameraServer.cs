@@ -3,6 +3,7 @@ using OpenCvWpfTracking.Common;
 using System.Windows;
 using OpenCvWpfTracking.ViewModels.Main;
 using OpenCvWpfTracking.Views.Main;
+using OpenCvWpfTracking.Views.Main.Interactions;
 
 namespace OpenCvWpfTracking
 {
@@ -24,7 +25,7 @@ namespace OpenCvWpfTracking
         {
             var model = DataContext as MainViewModel;
 
-            if (model == null || MessageBox.Show(this, ConfigurationNoticeText.Build("설정 보호·백업 화면을 엽니다.", "설정 가져오기·복원 전에 영상·AI·자동 작업을 종료합니다.", "진행하시겠습니까?"),
+            if (model == null || CenteredMessageBox.Show(this, ConfigurationNoticeText.Build("설정 보호·백업 화면을 엽니다.", "설정 가져오기·복원 전에 영상·AI·자동 작업을 종료합니다.", "진행하시겠습니까?"),
                 "설정 보호·백업", MessageBoxButton.OKCancel, MessageBoxImage.Information) != MessageBoxResult.OK)
             {
                 return;
@@ -38,14 +39,14 @@ namespace OpenCvWpfTracking
 
                 if (window.ChangedSettings)
                 {
-                    MessageBox.Show(this, ConfigurationNoticeText.Build("설정을 교체했습니다.", "새 설정을 적용하려면 프로그램을 다시 실행하세요.\n현재 프로그램을 종료합니다."));
                     Close();
                 }
             }
             catch (Exception error)
             {
                 ConfigurationOperationLog.Failure("설정 작업 전 연결 정리", error);
-                MessageBox.Show(this, "연결 정리를 완료하지 못해 설정 작업을 중단했습니다.");
+                CenteredMessageBox.Show(this, "연결 정리를 완료하지 못해 설정 작업을 중단했습니다.",
+                    "설정 작업 중단", MessageBoxButton.OK, MessageBoxImage.Error);
             }
         }
     }

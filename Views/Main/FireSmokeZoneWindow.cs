@@ -17,6 +17,8 @@ namespace OpenCvWpfTracking
 {
     public sealed class FireSmokeZoneWindow : Window
     {
+        private const string ConnectionRequired = "제어 Agent와 EO 또는 IR 영상 연결이 필요합니다.";
+
         private readonly MainViewModel _vm;
 
         private readonly FireSmokeZoneFile _data;
@@ -348,6 +350,29 @@ namespace OpenCvWpfTracking
                 button.Margin = new Thickness(0, 0, 12, 6);
             }
 
+            var showMainVideoZones = new CheckBox
+            {
+                Content = "EO·IR 영상에 구역 표시",
+                Foreground = Brush("#BBCDD9"),
+                VerticalAlignment = VerticalAlignment.Center,
+                VerticalContentAlignment = VerticalAlignment.Center,
+                MinHeight = 32,
+                Padding = new Thickness(6, 0, 0, 0),
+                Margin = new Thickness(4, 0, 0, 6),
+                ToolTip = "저장된 구역의 EO·IR 영상 표시를 즉시 전환합니다."
+            };
+
+            showMainVideoZones.SetBinding(CheckBox.IsCheckedProperty, new Binding(nameof(MainViewModel.ShowZoneOverlay))
+            {
+                Source = _vm,
+                Mode = BindingMode.TwoWay,
+                UpdateSourceTrigger = UpdateSourceTrigger.PropertyChanged
+            });
+
+            var editorEnabled = new Binding(nameof(MainViewModel.CanUseZoneSettings)) { Source = _vm };
+
+            actions.Children.Add(showMainVideoZones);
+            actions.SetBinding(IsEnabledProperty, editorEnabled);
             head.Children.Add(actions);
 
             root.Children.Add(Card(head, new Thickness(0, 0, 0, 10)));
@@ -374,6 +399,7 @@ namespace OpenCvWpfTracking
             };
 
             Grid.SetRow(view, 1);
+            view.SetBinding(IsEnabledProperty, editorEnabled);
 
             preview.Children.Add(view);
 
@@ -475,17 +501,9 @@ namespace OpenCvWpfTracking
                 Margin = new Thickness(0, 2, 0, 0)
             };
 
-            tools.Children.Add(MakeButton("장면 삭제", () =>
-            {
-                if (_scene != null)
-                {
-                    _data.Scenes.Remove(_scene);
-
-                    _scene = null;
-
-                    RefreshScenes();
-                }
-            }));
+            var deleteScene = MakeButton("장면 삭제", DeleteScene);
+            deleteScene.SetBinding(IsEnabledProperty, editorEnabled);
+            tools.Children.Add(deleteScene);
 
             tools.Children.Add(MakeButton("장면 상세", Advanced));
 
@@ -558,6 +576,7 @@ namespace OpenCvWpfTracking
             right.Children.Add(zc);
 
             Grid.SetColumn(right, 1);
+            right.SetBinding(IsEnabledProperty, editorEnabled);
 
             body.Children.Add(right);
 
@@ -578,7 +597,9 @@ namespace OpenCvWpfTracking
 
             var buttons = new WrapPanel();
 
-            buttons.Children.Add(MakeButton("저장", Save));
+            var save = MakeButton("저장", Save);
+            save.SetBinding(IsEnabledProperty, editorEnabled);
+            buttons.Children.Add(save);
 
             buttons.Children.Add(MakeButton("닫기", Close));
 
@@ -966,6 +987,25 @@ namespace OpenCvWpfTracking
         /// </summary>
         private void RefreshStatus()
         {
+            if (!_vm.CanUseZoneSettings)
+            {
+                if (_pendingPreset != null)
+                {
+                    _pendingPreset = null;
+                    Notice("자동 캡처 취소 / " + ConnectionRequired, true);
+                }
+
+                if (_drawing)
+                {
+                    CancelDrawing();
+                }
+
+                _state.Text = ConnectionRequired;
+                _state.ToolTip = ConnectionRequired;
+                _state.Foreground = Brush("#FFD166");
+                return;
+            }
+
             RefreshPresets();
 
             if (IdentityValid && (string)_camera.SelectedItem == "EO")
@@ -1025,6 +1065,42 @@ namespace OpenCvWpfTracking
             {
                 v.ToolTip = v.Text;
             }
+        }
+
+        /// <summary>
+        /// 선택 장면의 삭제를 확정한 뒤 편집 화면에서 해당 장면을 제거한다.
+        /// </summary>
+        private void DeleteScene()
+        {
+            if (_scene == null)
+            {
+                return;
+            }
+
+            if (!_vm.CanUseZoneSettings)
+            {
+                throw new InvalidOperationException(ConnectionRequired);
+            }
+
+            if (_pendingPreset != null)
+            {
+                throw new InvalidOperationException("자동 캡처 완료 후 장면을 삭제하세요.");
+            }
+
+            if (!IdentityValid)
+            {
+                throw new InvalidOperationException("장비·소스·원점 변경 / 창을 다시 여세요.");
+            }
+
+            _vm.DeleteZoneEditorScene(_scene.Id, _calibrationGeneration);
+
+            _data.Scenes.Remove(_scene);
+
+            _scene = null;
+
+            RefreshScenes();
+
+            Notice("장면 삭제 완료");
         }
 
         /// <summary>
@@ -1763,6 +1839,11 @@ namespace OpenCvWpfTracking
         /// </summary>
         private void Save()
         {
+            if (!_vm.CanUseZoneSettings)
+            {
+                throw new InvalidOperationException(ConnectionRequired);
+            }
+
             if (_pendingPreset != null)
             {
                 throw new InvalidOperationException("자동 캡처 완료 후 저장하세요.");

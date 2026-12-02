@@ -84,72 +84,6 @@ namespace OpenCvWpfTracking.Services.Configuration
             return devices.Count;
         }
 
-        /// <summary>사용자가 선택한 기존 user.config의 알려진 문자열 설정만 읽어 보호된 복원 대기값으로 보관한다.</summary>
-        public void ImportUserSettings(string path)
-        {
-            ConfigurationOperationLog.Run("사용자 설정 가져오기", () => ImportUserSettingsCore(path));
-        }
-
-        /// <summary>검증한 사용자 설정을 보호 복원 경로에 전달한다.</summary>
-        private void ImportUserSettingsCore(string path)
-        {
-            if (new FileInfo(path).Length > 1048576)
-            {
-                throw new InvalidDataException("사용자 설정 파일이 1MB 제한을 초과합니다.");
-            }
-
-            var xml = new XmlDocument { XmlResolver = null };
-
-            using (var reader = XmlReader.Create(path, new XmlReaderSettings { DtdProcessing = DtdProcessing.Prohibit, XmlResolver = null }))
-            {
-                xml.Load(reader);
-            }
-
-            var values = new Dictionary<string, object>();
-
-            foreach (XmlElement element in xml.SelectNodes("/configuration/userSettings/OpenCvWpfTracking.Properties.Settings/setting"))
-            {
-                string name = element.GetAttribute("name");
-
-                if (Properties.Settings.Default.Properties[name] != null && !values.ContainsKey(name))
-                {
-                    values.Add(name, element.SelectSingleNode("value")?.InnerText ?? string.Empty);
-                }
-            }
-
-            if (values.Count == 0)
-            {
-                throw new InvalidDataException("알려진 REI 사용자 설정 항목이 없습니다.");
-            }
-
-            ValidateUserSettings(values);
-            var session = _store.Exists("Session")
-                ? CameraServerJson.Object(CameraServerJson.Read(_store.Read("Session")))
-                : new Dictionary<string, object>();
-
-            foreach (string name in AddressNames())
-            {
-                if (values.ContainsKey(name))
-                {
-                    session[name] = values[name];
-                }
-                else if (!session.ContainsKey(name))
-                {
-                    session[name] = string.Empty;
-                }
-            }
-            var files = new Dictionary<string, byte[]>
-            {
-                { "secure/Session.json", Encoding.UTF8.GetBytes(CameraServerJson.Write(session)) },
-                { "secure/UserSettings.json", Encoding.UTF8.GetBytes(CameraServerJson.Write(values)) }
-            };
-
-            using (var preview = new SettingsRestorePreview(files, new string[0]))
-            {
-                Restore(preview);
-            }
-        }
-
         /// <summary>현재 메모리의 사용자 선택값과 보호 주소를 수집하여 백업에 포함할 문자열 설정을 만든다.</summary>
         public Dictionary<string, object> CurrentUserSettings()
         {
@@ -191,28 +125,31 @@ namespace OpenCvWpfTracking.Services.Configuration
 
         /// <summary>설정과 운용 자료를 작은 버퍼로 순차 압축·암호화하고 검증한 백업만 저장한다.</summary>
         public void Export(string destination, byte[] key, string password, bool includePanoramas,
-            Action<string> progress = null, CancellationToken cancellation = default(CancellationToken), bool overwrite = false)
+            Action<string> progress = null, CancellationToken cancellation = default(CancellationToken), bool overwrite = false, Action<int> reportPercent = null)
         {
             ConfigurationOperationLog.Run("백업 내보내기", () =>
-                ExportStreaming(destination, key, password, includePanoramas, progress, cancellation, overwrite));
+                ExportStreaming(destination, key, password, includePanoramas, progress, cancellation, overwrite, reportPercent));
+            reportPercent?.Invoke(100);
         }
 
         /// <summary>암호화 백업을 검증·복호화하고 대상 장비 수와 자료 목록을 복원 전 확인용으로 반환한다.</summary>
         public SettingsRestorePreview Preview(string path, byte[] key, string password,
-            Action<string> progress = null, CancellationToken cancellation = default(CancellationToken))
+            Action<string> progress = null, CancellationToken cancellation = default(CancellationToken), Action<int> reportPercent = null)
         {
-            return ConfigurationOperationLog.Run("백업 검증·미리보기", () => PreviewCore(path, key, password, progress, cancellation));
+            var preview = ConfigurationOperationLog.Run("백업 검증·미리보기", () => PreviewCore(path, key, password, progress, cancellation, reportPercent));
+            reportPercent?.Invoke(100);
+            return preview;
         }
 
         /// <summary>인증이 끝난 백업만 복원 미리보기로 반환한다.</summary>
         private SettingsRestorePreview PreviewCore(string path, byte[] key, string password,
-            Action<string> progress, CancellationToken cancellation)
+            Action<string> progress, CancellationToken cancellation, Action<int> reportPercent)
         {
             cancellation.ThrowIfCancellationRequested();
 
             if (PortableSettingsProtection.IsStreamingBackup(path))
             {
-                return PreviewStreaming(path, key, password, progress, cancellation);
+                return PreviewStreaming(path, key, password, progress, cancellation, reportPercent);
             }
 
             // 구형 01 형식만 이전 메모리/128MB 검사로 읽어 기존 백업과 호환한다.
@@ -238,17 +175,18 @@ namespace OpenCvWpfTracking.Services.Configuration
 
         /// <summary>검증한 백업을 복원하고 현재 값을 DPAPI 복구 기록으로 보존한다. 실패·중단 시 이전 상태로 되돌린다.</summary>
         public void Restore(SettingsRestorePreview preview, Action<string> progress = null,
-            CancellationToken cancellation = default(CancellationToken))
+            CancellationToken cancellation = default(CancellationToken), Action<int> reportPercent = null)
         {
-            ConfigurationOperationLog.Run("백업 복원", () => RestoreCore(preview, progress, cancellation));
+            ConfigurationOperationLog.Run("백업 복원", () => RestoreCore(preview, progress, cancellation, reportPercent));
+            reportPercent?.Invoke(100);
         }
 
         /// <summary>검증한 자료를 반영하고 실패·취소 시 보호 복구 기록으로 원복한다.</summary>
-        private void RestoreCore(SettingsRestorePreview preview, Action<string> progress, CancellationToken cancellation)
+        private void RestoreCore(SettingsRestorePreview preview, Action<string> progress, CancellationToken cancellation, Action<int> reportPercent)
         {
             if (preview?.LargeFiles != null)
             {
-                RestoreStreaming(preview, progress, cancellation);
+                RestoreStreaming(preview, progress, cancellation, reportPercent);
                 return;
             }
 

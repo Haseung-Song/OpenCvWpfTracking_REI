@@ -307,6 +307,7 @@
     <Compile Include="Services\Configuration\ProtectedSettingsService.cs" />
     <Compile Include="Services\Configuration\Models\BackupProtectionOptions.cs" />
     <Compile Include="ViewModels\Main\ProtectedSettingsViewModel.cs" />
+    <Compile Include="Views\Main\Interactions\CenteredMessageBox.cs" />
     <Compile Include="Views\Main\Interactions\ProtectedSettingsInteraction.cs" />
     <Compile Include="Common\ConfigurationNoticeText.cs" />
     <Compile Include="Common\ConfigurationOperationLog.cs" />
